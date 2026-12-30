@@ -1,0 +1,60 @@
+.heroActions{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:5px}
+.roster .heroActions button{justify-content:center;font:600 14px system-ui;letter-spacing:.1em;padding:9px 0;border-radius:7px;min-height:40px;color:#d9ecff;border-color:#72a3c372;background:#142c41}
+.roster .heroActions #equipOpen{color:#ffdfa0;border-color:#c69c5e99;background:linear-gradient(110deg,#47352b,#242335)}
+#heroPanel,#hpZoom{width:min(95vw,740px);max-width:96vw}
+:where(#heroPanel) button:where(:not(.dialogButton,.dialogClose,.gearSlot)){font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:1px solid #61829a70;border-radius:9px;background:#173045;padding:9px}
+#heroPanel button:focus-visible,.heroActions button:focus-visible{outline:2px solid #ffedbd;outline-offset:-3px}
+:where(#heroPanel) button:where(:not(.gearSlot)):hover,.heroActions button:hover{border-color:#b2dbef}
+.hpRow,#hpStats>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#heroCaption{color:#b8cede;margin-left:12px;font:13px system-ui}
+#hpDetails:not([hidden]){display:grid;grid-template-columns:1.18fr 1fr;align-items:center;gap:18px;padding:18px}
+#heroPanel #hpArt{position:relative;display:block;width:100%;padding:0;overflow:hidden;background:#f9faf9}
+#hpSheet{display:block;width:100%;max-height:64dvh;object-fit:contain}
+#hpArt span{position:absolute;bottom:6px;right:6px;padding:5px 9px;border-radius:6px;background:#081725d9;font-size:12px}
+#hpMoves>div+div{padding-top:14px;margin-top:14px;border-top:var(--divider)}
+#hpMoves small{display:inline-block;font-size:12px;color:#9ae7dd;background:#174246;border-radius:4px;padding:3px 7px;margin-right:9px}
+#hpMoves b{font:600 17px serif}
+#hpMoves p{margin:6px 0 0;line-height:1.75;color:#dce6ec;font-size:14px}
+#hpZoom{width:96vw;overflow:hidden}
+#hpZoom>div{max-height:91dvh;background:white}
+#hpFull{display:block;width:max(100%,min(1100px,185vw));max-width:none}
+#hpBack{position:absolute;right:12px;top:10px;z-index:1}
+#hpGear{padding:14px}
+#hpSlots{margin-bottom:14px}
+.hpGrid{display:grid;grid-template-columns:1.17fr 1fr;gap:12px}
+.hpRow{font-size:13px;color:#bad3e4;margin-bottom:6px}
+#heroPanel #hpSmith{width:100%;min-height:44px;border:none;background:transparent;color:#ffda96;font-size:14px}
+#hpScroll{max-height:min(42dvh,360px)}
+#hpItems p{color:#c9dce7;text-align:center;line-height:1.8;padding:12px 0}
+:where(#hpItems) button{display:flex;align-items:center;width:100%;gap:10px;text-align:left;background-color:#102639;margin-bottom:5px;font-weight:600}
+
+#hpItems .lootArt{flex:none;width:44px}
+#hpItems small{color:var(--ink);font-weight:600}
+#hpItems em{font:11px system-ui;margin-left:7px;border-radius:4px;background:#8be1c9;color:#123536;padding:2px 5px;white-space:nowrap}
+#hpItems span span{display:block;font:12px/1.5 system-ui;color:#c5d9e8;margin-top:3px}
+#hpItems [data-item=none]{color:#d1deea;font-size:13px;min-height:38px}
+.hpPreview{align-self:start;padding:13px;background:#061523a6;border:1px solid #96c0d42b;border-radius:10px}
+#hpCandidate{color:#ffdf9f;font-weight:600;min-height:29px}
+#hpStats>div{border-top:var(--divider);font-variant-numeric:tabular-nums;padding:6px 0;font-size:13px}
+#hpStats>div span:first-child{color:#bfd1df}
+.hpGain{color:#86f0ca}.hpLoss{color:#ffa399}
+#hpMessage{min-height:26px;padding:4px 0;color:#bce8e1;font-size:12px}
+#heroPanel #hpApply{padding:7px 10px;font-size:13px;white-space:nowrap;flex:none}
+@media(max-width:640px){
+ #heroPanel #hpDetails:not([hidden]),.hpGrid{grid-template-columns:1fr;gap:12px}
+ #heroPanel #hpDetails:not([hidden]),#hpGear{padding:10px}
+ #hpSheet{max-height:32dvh}
+
+ #heroCaption{display:block;font-size:11px;margin:2px 0 0}
+ #hpSlots{margin-bottom:8px}
+ #hpScroll{max-height:25dvh;min-height:65px;overscroll-behavior:auto}
+ #hpItems button{padding:7px;font-size:13px}
+ #hpItems .lootArt{width:36px}
+ .hpPreview{padding:9px}
+ #hpStats>div{padding:4px 0}
+ #hpCandidate{min-height:24px;font-size:13px}
+}
+@media(min-width:641px) and (max-height:560px){
+ #hpScroll{max-height:65dvh;overscroll-behavior:auto}
+}
+#hpMoves .traitInfo small{background:#4b3923;color:#ffdd95}

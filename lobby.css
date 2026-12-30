@@ -1,0 +1,16 @@
+main{max-width:1200px;padding-bottom:max(48px,env(safe-area-inset-bottom))}
+.party{margin-top:18px;padding:18px 20px 20px;background:linear-gradient(115deg,#163347e8,#0a192bea);border:1px solid #93b1c435;border-radius:16px;box-shadow:0 12px 30px #030c182b}
+.party section,.hunts{gap:12px;margin:0 0 14px}
+.hunts{margin-top:24px}
+.party section:after,.hunts:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#e2c89366,#accce510)}
+.party h2,.hunts h2{font-size:clamp(18px,2vw,22px);letter-spacing:.09em}
+#choice{order:1;color:#ffdf9e;font-weight:600}
+.party .teamActions{border-top:1px solid #accce526;padding-top:14px}
+#summonStock{color:#ffe08c;font-size:15px;font-variant-numeric:tabular-nums}
+.party button:is(:hover,:focus-visible):enabled{filter:brightness(1.17)}
+.grid .card{border-color:color-mix(in srgb,var(--c) 54%,#13253b);box-shadow:0 6px 18px #02091455}
+@media(max-width:760px){
+ .party{padding:12px 10px;margin-top:12px}
+ .party section,.hunts{gap:6px;margin-bottom:9px}
+ .hunts{margin-top:18px}
+}

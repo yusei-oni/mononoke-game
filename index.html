@@ -1,0 +1,257 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081524">
+<title>もののけ討伐隊</title><link rel="stylesheet" href="version.css">
+<script>const params=new URLSearchParams(location.search);if(['oni','dragon','train','wolf','medusa','kagerou'].includes(params.get('boss')))location.replace('battle.html'+location.search)</script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;color:#f4f6fa;background:radial-gradient(ellipse at 80% 0,#1d4356,transparent 62%),linear-gradient(145deg,#102438,#070f1e 78%);font:14px system-ui,sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 94% 0,transparent 0 37px,#8ee6ff09 38px,transparent 39px 51px);mask-image:linear-gradient(#000,transparent 58%)}
+main{max-width:1140px;width:91%;margin:auto;position:relative;padding:max(22px,env(safe-area-inset-top)) 0 max(22px,env(safe-area-inset-bottom))}
+header,section,h1,nav,a,.launch{display:flex;align-items:center}header,section{justify-content:space-between}header{border-bottom:1px solid #bad4de36;padding-bottom:18px}
+h1,h2,h3{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;margin:0;letter-spacing:.12em}h1{gap:10px;font-size:28px}svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h1 svg{width:42px;height:42px;color:#f7d394}
+a{text-decoration:none;color:inherit}header a{font-size:12px;gap:6px;color:#c7e7f1}header a svg{width:18px}
+section{margin:clamp(20px,4vh,42px) 0 16px}h2{font-size:clamp(21px,3vw,28px)}section small{color:#b5c5d3;letter-spacing:.1em}h2:before{content:'◆';color:#ebc586;font:13px serif;vertical-align:middle;margin-right:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;border:1px solid var(--c);aspect-ratio:1.86;box-shadow:0 13px 32px #0005;align-items:flex-start;flex-direction:column;justify-content:center;padding:6%;--c:#abebfc}
+.card+ .card{--c:#ffbe87}
+.card img,.card:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center;z-index:-2;transition:transform .45s}
+.card:after{content:"";z-index:-1;background:linear-gradient(90deg,#061320fa,#061320b3 30%,transparent 67%),linear-gradient(transparent 62%,#060f2188)}
+.card:hover img,.card:focus-visible img{transform:scale(1.045)}a:focus-visible{outline:3px solid white;outline-offset:4px}
+.card small{color:var(--c);font-weight:600;letter-spacing:.18em;font-size:clamp(11px,1.2vw,14px)}
+h3{font-size:clamp(25px,3.2vw,39px);letter-spacing:.04em;margin:.2em 0;text-shadow:0 2px 6px #0008}
+.hp{font:600 12px system-ui;letter-spacing:.08em;color:#dfebef}
+.launch{background:var(--c);color:#10202f;font-weight:bold;letter-spacing:.18em;gap:15px;padding:8px 16px;border-radius:4px;font-size:13px;margin-top:auto}.launch:after{content:"→";font:18px/1 serif}
+nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:#b6d7f009;border:1px solid #7fafc331;border-radius:9px;padding:20px 0;color:#9cb1c3;font-size:14px}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:14px}.card{aspect-ratio:auto;height:clamp(164px,24svh,280px);padding:18px 6%}header{padding-bottom:12px}section{margin:20px 0 13px}main{max-width:520px}nav{gap:6px}nav div{padding:14px 0;font-size:clamp(10px,2.9vw,13px)}.launch{font-size:12px;padding:6px 13px}}
+.grid .express{--c:#ffdd84}
+@media(min-width:761px){.grid{grid-template-columns:repeat(2,1fr);gap:14px}.card{aspect-ratio:1.48;padding:5%}h3{font-size:clamp(18px,2.1vw,27px)}.card small{font-size:12px}.card img{object-position:57% center}.launch{padding:6px 10px;font-size:12px}.card:after{background:linear-gradient(90deg,#061320ea,transparent 78%)}}
+@media(max-width:760px){.card{height:clamp(155px,22svh,270px)}}
+
+.roster{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.roster button{--accent:#9de6ff;cursor:pointer;position:relative;display:flex;align-items:center;gap:clamp(6px,1.6vw,22px);text-align:left;border:1px solid #96c0d443;border-radius:10px;overflow:hidden;background:#07172896;color:#bdd0de;padding:0 0 0 3%;font:inherit}
+.roster button:last-child{--accent:#a4efba}
+.roster button[aria-pressed=true]{color:white;border-color:var(--accent);background:linear-gradient(102deg,color-mix(in srgb,var(--accent) 23%,#061722),#0a1c2b);box-shadow:inset 0 0 0 1px var(--accent)}
+.roster button[aria-pressed=true]:after{content:"✓";color:var(--accent);font-weight:bold;position:absolute;right:7%;top:12%}
+.roster b{display:block;font:600 clamp(20px,3vw,28px) serif;margin-bottom:5px}
+.roster span{font-size:clamp(11px,2.8vw,14px);letter-spacing:.04em}
+.roster button[aria-pressed=true] span{color:var(--accent)}
+@media(max-width:390px){.roster{gap:7px}.roster button{padding-left:0;gap:4px}}
+@media(max-width:540px){header{flex-wrap:wrap;gap:8px}header h1{font-size:clamp(17px,5vw,24px);gap:5px;letter-spacing:.05em}header h1 svg{width:28px}header a{font-size:11px;margin-left:auto}}</style><link rel="stylesheet" href="forge.css"><link rel="stylesheet" href="training.css"><link rel="stylesheet" href="roster.css"><link rel="stylesheet" href="summon.css"><link rel="stylesheet" href="transfer.css"><link rel="stylesheet" href="home-menu.css"><link rel="stylesheet" href="hero-panel.css"><link rel="stylesheet" href="lobby.css"><link rel="stylesheet" href="dialogs.css"></head><body><main>
+<header><h1><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="22"/><path d="M6 18Q17 17 25 26Q34 14 44 17L31 30L33 36L25 32L17 36L19 30ZM17 13L25 21L33 13"/></svg>もののけ討伐隊</h1><section class="purse"><div class="wallet"><img src="mon.webp" alt="">所持金 <output id="balance">—</output></div><div class="wallet"><img src="pebble.webp" alt="">金の小石 <output id="stones">—</output></div></section><button type="button" id="homeMenuOpen" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="homeMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></header>
+
+<div class="party"><section><h2>キャラ選択</h2><small id="choice" aria-live="polite"></small></section>
+<div class="roster" role="group" aria-label="出撃する剣士">
+<button data-hero="chidori"><i class="portrait chidoriFace" aria-hidden="true"></i><span><small class="heroRoman">Rin</small><b>凛</b>近接三連斬り</span></button>
+<button data-hero="sui"><i class="portrait suiFace" aria-hidden="true"></i><span><small class="heroRoman">Sui</small><b>翠</b>風の斬撃</span></button>
+<button data-hero="aka"><i class="portrait akaFace" aria-hidden="true"></i><span><small class="heroRoman">Akagane</small><b>紅金</b>大剣・炎旋斬</span></button>
+<button data-hero="pirate"><i class="portrait pirateFace" aria-hidden="true"></i><span><small class="heroRoman">Walter</small><b>ヴァルター</b>カトラス・銃</span></button>
+<button data-hero="kasumi"><i class="portrait kasumiFace" aria-hidden="true"></i><span><small class="heroRoman">Kasumi</small><b>霞</b>五連撃・瞬身斬</span></button>
+<button data-hero="higan"><i class="portrait higanFace" aria-hidden="true"></i><span><small class="heroRoman">Higan</small><b>彼岸</b>大鎌・浮遊移動</span></button>
+</div>
+<div class="teamActions">
+<button id="forgeButton"><svg viewBox="0 0 32 32"><path d="M4 28L19 13M12 9L21 2L30 11L23 19ZM4 23L9 28"/></svg>装備作成<span id="gearInfo"></span></button>
+<button id="summonOpen"><img src="pebble.webp" alt="">キャラガチャ<small>所持 <b id="summonStock">—</b> 個</small></button></div>
+</div>
+<dialog id="heroPanel" class="gameDialog" aria-labelledby="heroHeading">
+<div class="dialogHeader"><div><strong class="dialogTitle" id="heroHeading"></strong><small id="heroCaption"></small></div><button class="dialogClose" id="hpClose" aria-label="閉じる" autofocus></button></div>
+<div id="hpDetails" hidden>
+<button id="hpArt" aria-label="三面図を拡大"><img id="hpSheet" alt=""><span>＋ 拡大</span></button>
+<div id="hpMoves"></div>
+<div class="baseBlock"><strong class="sectionTitle">基礎能力値（装備なし）</strong><dl id="heroBase" class="statList"></dl></div>
+</div>
+<div id="hpGear" hidden>
+<div id="hpSlots" class="gearSlots" role="group" aria-label="装備部位"></div>
+<div class="hpGrid">
+<div class="hpInventory"><div class="hpRow"><b class="sectionTitle" id="hpCategory"></b><button id="hpApply" class="dialogButton primary"></button></div>
+<div id="hpScroll" class="dialogScroll"><div id="hpItems" role="group" aria-label="所持装備"></div><button id="hpSmith" class="dialogButton secondary">装備作成へ ›</button></div></div>
+<div class="hpPreview"><div id="hpCandidate"></div><div id="hpStats"></div>
+<div id="hpMessage" role="status"></div></div>
+</div></div></dialog>
+<dialog id="hpZoom" class="gameDialog" aria-label="三面図"><button class="dialogClose" id="hpBack" aria-label="拡大表示を閉じる" autofocus></button><div class="dialogScroll"><img id="hpFull" alt=""></div></dialog>
+<dialog id="summon" class="gameDialog" aria-labelledby="summonTitle">
+<div class="dialogHeader"><strong class="dialogTitle" id="summonTitle">キャラガチャ</strong><button class="dialogClose" id="summonClose" aria-label="閉じる"></button></div>
+<div class="summonBody">
+<div class="summonScene" id="summonScene" data-phase="ready">
+ <canvas id="summonCanvas" aria-hidden="true"></canvas>
+ <div class="summonVignette"></div>
+ <div class="summonCrest"><div class="summonRing outerRing"></div><div class="summonRing innerRing"></div><div class="summonDiamond"></div></div>
+ <img id="gem" src="pebble.webp" alt="">
+ <div id="arrival" hidden></div>
+ <div class="summonFlash"></div>
+ <div class="summonCaption"><small id="summonType">祈願</small><strong id="outcome" role="status" aria-live="polite">新たな仲間と宝を迎える</strong><span id="summonDetail"></span></div>
+ <button id="skipSummon" hidden>スキップ ›</button>
+</div>
+<div class="summonWallet"><img src="pebble.webp" alt=""><span id="stoneCount"></span></div>
+<button id="drawHero" class="dialogButton primary">金の小石 1個で引く</button>
+<div id="summonRates"></div>
+<details id="oddsDetails" class="dialogSection"><summary>排出率の詳細</summary><div id="odds"></div></details>
+</div></dialog>
+<dialog id="academy" class="gameDialog" aria-labelledby="academyTitle">
+<div class="dialogHeader"><strong class="dialogTitle" id="academyTitle">剣士の育成</strong><button class="dialogClose" id="trainClose" aria-label="閉じる"></button></div>
+<div class="academyBody">
+
+<div class="levelHead"><div class="levelIdentity"><strong class="sectionTitle" id="levelName"></strong><span id="levelRange"></span></div><span><img src="mon.webp" alt="所持金"><span id="pocket"></span></span></div>
+<div class="levelTrack"><i id="levelFill"></i></div>
+<div class="levelCompare" id="comparison"></div>
+<p class="trainHint">装備を外した状態の能力値です。上限はLv.100です。</p>
+<div id="liveStats"></div>
+<button id="advance" class="dialogButton primary"></button>
+<div role="status" id="trainMessage"></div>
+<section id="trainTrait" class="dialogSection" aria-label="固有特性"></section>
+</div></dialog>
+
+<dialog id="traitAward" class="gameDialog" aria-labelledby="traitHeadline traitTitle" aria-describedby="traitHero traitEffect">
+<div class="awardArt" aria-hidden="true"><i id="traitPortrait"></i></div>
+<div id="traitHero"></div>
+<h2 id="traitHeadline">固有特性解放！</h2>
+<div id="traitTitle"></div>
+<p id="traitEffect"></p>
+<button id="traitConfirm" class="dialogButton primary" disabled>確認</button>
+</dialog>
+
+<dialog id="smith" class="gameDialog" aria-labelledby="smithTitle">
+<div class="dialogHeader"><b class="dialogTitle" id="smithTitle"></b><span id="smithMoney"></span><button class="dialogClose" id="closeSmith" aria-label="閉じる"></button></div>
+<div class="smithInner"><div id="bonus"></div><div id="worn" class="gearSlots" role="group" aria-label="装備部位"></div>
+<div id="tabs" class="dialogTabs" role="group" aria-label="装備の種類"></div><details class="stockBox dialogSection"><summary>所持素材を確認</summary><div id="stock" class="lootRow"></div></details>
+<p class="ranks">初回作成時に素材と古銭を消費します。付け替えは無料です。<br>素材の最高ランクが装備ランクになります。異なるボス3体のR3素材を使う装備はR4です。</p>
+<div class="filters"><select id="gearFilter" aria-label="装備の絞り込み"><option value="all">全装備</option><option value="ready">作成可能</option><option value="owned">作成済み</option><option value="mixed">複合素材</option></select>
+<select id="rankFilter" aria-label="ランク"><option value="0">全ランク</option><option value="1">R1</option><option value="2">R2</option><option value="3">R3</option><option value="4">R4</option></select><span id="planCount"></span></div>
+<div id="plans"></div>
+<p class="saveNote">所持金・金の小石・素材・装備はこのブラウザに保存されます</p></div>
+<div id="feedback" role="status"></div>
+</dialog>
+
+<section class="hunts"><h2>討伐するボスを選択</h2></section>
+<div class="grid">
+<button type="button" class="card" aria-haspopup="dialog"><img src="oni.jpg" alt=""><small>月影の森</small><h3>大鬼・朱嶽</h3><span class="launch">難易度選択</span></button>
+<button type="button" class="card" aria-haspopup="dialog"><img src="dragon.jpg" alt=""><small>紅蓮の火口</small><h3>炎龍・焔牙</h3><span class="launch">難易度選択</span></button>
+<button type="button" class="card express" aria-haspopup="dialog"><img src="train.jpg" alt=""><small>深夜急行</small><h3>深夜の車掌</h3><span class="launch">難易度選択</span></button>
+<button type="button" class="card" style="--c:#9aeaff" aria-haspopup="dialog"><img src="wolf-model.webp" alt=""><small>月下の氷鏡湖</small><h3>氷狼・白夜</h3><span class="launch">難易度選択</span></button>
+<button type="button" class="card" style="--c:#ffda8f" aria-haspopup="dialog"><img src="medusa.webp" alt=""><small>忘却の石庭</small><h3>蛇姫・冥沙</h3><span class="launch">難易度選択</span></button>
+<button type="button" class="card" style="--c:#e3c4ff" aria-haspopup="dialog"><img src="kagerou.webp" alt=""><small>八鏡殿</small><h3>鏡妖・影朧</h3><span class="launch">難易度選択</span></button>
+</div>
+<dialog id="hunt" class="gameDialog" aria-labelledby="targetName">
+<div class="huntCover"><img id="targetArt" alt=""><div><small id="region"></small><h3 id="targetName"></h3></div><button class="dialogClose" id="closeHunt" aria-label="閉じる"></button></div>
+<div class="huntBody"><div class="huntLine"><strong>難易度を選択</strong><span id="hunter"></span></div>
+<div id="modesHome" role="group" aria-label="難易度">
+<button class="dialogChoice" data-mode="0" aria-pressed="false">NORMAL<small>初級</small></button>
+<button class="dialogChoice" data-mode="1" aria-pressed="false">HARD<small>推奨 Lv.30〜60</small></button>
+<button class="dialogChoice" data-mode="2" aria-pressed="false">VERY HARD<small>推奨 Lv.90〜100</small></button>
+</div>
+<div id="huntRecord" hidden>
+<div class="huntLine"><span id="recordLabel"></span><strong id="killCount"></strong></div>
+<p id="unlockHint" role="status"></p>
+<details id="huntHistory" class="dialogSection" hidden><summary>この難易度の戦績</summary><dl id="huntTotals" class="statList"></dl></details>
+<details id="bossStats" class="dialogSection" hidden><summary>ボスの能力値</summary><dl id="bossBase" class="statList"></dl></details>
+</div>
+<div id="rewardPanel" hidden>
+<div class="huntLine"><b id="basePay"></b><span id="stoneRate"></span></div>
+<div id="dropRates"></div><p id="modeInfo" role="status"></p></div>
+<a id="confirmHunt" class="dialogButton primary" aria-disabled="true"><span class="launch">難易度を選んでください</span></a></div></dialog>
+</main><script src="levels.js"></script><script src="dialogs.js"></script><script src="forge.js"></script><script src="sound.js"></script><script src="summon-fx.js"></script><script src="roster.js"></script><script src="hero-panel.js"></script><script src="reward.js"></script><script src="training.js"></script><script src="launch.js"></script><dialog id="transfer" class="gameDialog" aria-labelledby="passTitle">
+<div class="dialogHeader"><h2 class="dialogTitle" id="passTitle">データ引き継ぎ</h2><button class="dialogClose" id="passClose" aria-label="閉じる"></button></div>
+<p>移行元でコードを発行し、移行先で貼り付けてください。元のデータは残ります。発行後の進行は同期されません。</p>
+<div class="passActions"><button id="passNew" class="dialogButton secondary">コードを発行</button><button id="passPaste" class="dialogButton secondary">コードを入力</button></div>
+<textarea id="passCode" maxlength="32000" aria-label="引き継ぎコード" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="引き継ぎコードを貼り付け"></textarea>
+<button id="passCopy" class="dialogButton primary" hidden>コードをコピー</button><button id="passCheck" class="dialogButton primary">内容を確認</button>
+<p id="passMsg" role="status"></p>
+<div id="passPreview" hidden><p id="passInfo"></p><p>現在の進行を上書きします。上書き直前のデータはこのブラウザに1件だけ保存されます。</p><button id="passApply" class="dialogButton danger">上書きして再読み込み</button></div>
+<p>コードを知っている人は誰でも復元できます。第三者に共有しないでください。</p>
+<button id="passRestore" class="dialogButton secondary" hidden>バックアップを確認</button>
+</dialog>
+<dialog id="homeMenu" class="gameDialog" aria-labelledby="homeMenuTitle">
+<div class="dialogHeader"><h2 class="dialogTitle" id="homeMenuTitle">メニュー</h2><button class="dialogClose" type="button" id="homeMenuClose" aria-label="メニューを閉じる"></button></div>
+<button type="button" id="recordsOpen" class="menuItem dialogButton secondary"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6M7 21h10"/></svg></span><span class="menuText">戦績<small>累計記録・自己ベスト</small></span><span class="menuNext" aria-hidden="true">›</span></button>
+<button type="button" id="passOpen" class="menuItem dialogButton secondary"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16m-5-5 5 5-5 5M20 16H4m5-5-5 5 5 5"/></svg></span><span class="menuText">データ引き継ぎ<small>引き継ぎコードの発行・入力</small></span><span class="menuNext" aria-hidden="true">›</span></button>
+<a class="menuItem dialogButton secondary" href="https://x.com/yusei_on?s=11&amp;t=7dXPRUV2XIEvadIltDFueQ" target="_blank" rel="noopener noreferrer"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h5l11 16h-5L4 4M20 4 4 20"/></svg></span><span class="menuText">作者のX（Twitter）<small>@yusei_on</small></span><span class="menuNext" aria-hidden="true">↗</span></a>
+<p class="menuNote">彼岸<br>3Dモデル: anime-body（モデルデータ利用条件 1.1）<br><a href="https://github.com/aigamedev916/anime-body" target="_blank" rel="noopener">https://github.com/aigamedev916/anime-body</a> · <a href="higan-terms.txt" target="_blank" rel="noopener">利用条件全文</a></p>
+<p class="menuNote">バグ報告やご要望は、作者のXのDMへお送りください。すべてのご連絡に返信・対応できるとは限りませんので、あらかじめご了承ください。</p>
+<button type="button" class="menuItem dialogButton secondary" id="updatesOpen"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 10h8m-8 4h8m-8 4h5"/></svg></span><span class="menuText">アップデート履歴<small>過去の主なバージョン変更</small></span><span class="menuNext" aria-hidden="true">›</span></button>
+</dialog>
+<dialog id="records" class="gameDialog" aria-labelledby="recordsTitle">
+<div class="dialogHeader"><h2 class="dialogTitle" id="recordsTitle">戦績</h2><button class="dialogClose" id="recordsClose" aria-label="閉じる"></button></div>
+<h3>自己ベスト</h3>
+<div class="recordPick"><select id="recordBoss" aria-label="ボスを選択"><option value="">ボスを選択</option></select><select id="recordMode" aria-label="難易度を選択" disabled><option value="">難易度を選択</option></select></div>
+<dl class="statList"><div><dt>最速討伐</dt><dd id="bestTime"></dd></div></dl><p id="timeInfo"></p>
+<dl class="statList"><div><dt>一撃の最大ダメージ（全体）</dt><dd id="bestHit"></dd></div></dl><p id="hitInfo"></p>
+<h3>累計記録</h3><dl class="statList" id="totals"></dl>
+<p>全キャラ・全難易度の勝敗が決まった戦闘を集計。ジャスト回避には極・ジャスト回避も含みます。</p>
+</dialog>
+<dialog id="updateHistory" class="gameDialog" aria-labelledby="updatesTitle">
+<div class="dialogHeader"><h2 class="dialogTitle" id="updatesTitle">アップデート履歴</h2><button class="dialogClose" type="button" id="updatesClose" aria-label="更新履歴を閉じる"></button></div>
+<ol class="releases dialogScroll" id="releaseList" tabindex="0" aria-label="バージョンごとの変更点">
+<li><h3 class="releaseName major">Ver.1.8.0 <small>鏡妖・影朧が八鏡殿に出現</small></h3><ul>
+<li class="major">新ボス「鏡妖・影朧」が登場。鏡で跳ね返る光線をかわし、分身が現れる前に鏡を割ってダウンを狙おう。</li>
+<li class="major">影朧のHPが半分になると「鏡界反転」が発動。「陰陽転換」は反転前は白、反転後は黒が安全です。月蝕では月光の中へ入り、日蝕では光から逃げましょう。</li>
+<li>彼岸の「魂喰い」は通常攻撃でも魂蝶が多いほど回復量が増えます。魂蝶を消費した「巨大鎌」の威力と範囲を強化し、基礎HPを20%下げました。</li>
+<li>端末のフレームレートによる戦闘速度の差を抑え、移動する攻撃の当たり判定と冥沙の三蛇の動きを改善しました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.7.0 <small>大鎌を操る彼岸が登場</small></h3><ul>
+<li class="major">ガチャに新たな剣士「彼岸」を追加しました。宙を滑るように移動し、大鎌の三連撃で敵を薙ぎ払います。</li>
+<li class="major">ジャスト回避で魂蝶を1匹、極・ジャスト回避で3匹獲得。スキル「巨大鎌」で最大3匹の魂蝶を吸収し、鎌の大きさと威力が増します。</li>
+<li class="major">Lv.30で固有特性「魂喰い」が解放されます。攻撃で敵のHPを減らすと自身のHPが回復し、巨大鎌で消費した魂蝶が多いほど吸収率が上がります。</li>
+<li>ガチャの演出と効果音を刷新し、白夜の御札の絵柄を調整しました。</li>
+<li>装備変更ボタンを所持装備一覧の上に移し、一覧の末尾から装備作成へ進めるようにしました。</li>
+<li>メデューサ戦で石化中に追撃を受けない不具合を修正しました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.6.0 <small>剣士の固有特性と討伐難易度の調整</small></h3><ul>
+<li class="major">剣士5人に「固有特性」を追加しました。各剣士がLv.30で解放し、すでにLv.30以上の剣士はすぐに使えます。</li>
+<li class="major">凛はジャスト回避で攻撃力が上がり、翠は風巻の命中で移動速度が上がります。紅金は残りHPが少ないほど攻撃力が上がります。</li>
+<li class="major">ヴァルターはパリィ後の反撃が2発とも確定会心になり、霞は背後から攻撃すると会心率が上がります。</li>
+<li>育成とキャラ詳細で特性の効果を確認できます。Lv.30到達時に専用の演出と効果音でお知らせし、戦闘中は発動中の効果をHPバーの下に表示します。</li>
+<li>紅金の基礎HPを全レベルで25％増やしました。</li>
+<li>NORMALは大鬼から蛇姫まで順に手ごわくなるよう調整し、推奨レベルを表示しました。HARDとVERY HARDは全ボスのHPを15％増やしました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.5.0 <small>討伐先の解放と戦績</small></h3><ul>
+<li class="major">大鬼から順番にNORMALをクリアすると次のボスが解放されます。HARDとVERY HARDは同じボスの一つ下の難易度をクリアすると解放されます。以前のセーブでは引き続き全難易度に挑戦できます。</li>
+<li class="major">ボス・難易度ごとに戦績を記録。戦闘終了時に今回の成績と自己ベスト更新を表示し、ホームのメニューから累計記録と個別の最速討伐タイムを確認できます。</li>
+<li>戦績は更新後の戦闘から記録します。ボスの能力値はその難易度で討伐後にボス選択画面で確認できます。</li>
+<li>キャラ詳細に装備なしの能力値を追加。育成時のレベル表示を修正し、装備・鍛冶屋などの操作と表示を統一しました。</li>
+<li>戦闘中のHPバーで直前に減った量が分かるようになりました。キャラの足元の影も調整しました。</li>
+</ul></li>
+<li><h3 class="releaseName">Ver.1.4.10 <small>鍛冶屋と装備の調整</small></h3><ul>
+<li>装備の初回作成に素材と古銭が必要になりました。費用はランク順に100文、1,000文、5,000文、20,000文です。作成済みの装備は無料で付け替えられます。</li>
+<li>装備アイコンを更新し、剣士のレベルアップと装備による会心倍率の上昇量を調整しました。</li>
+<li>ホームのガチャボタンに金の小石の所持数を表示し、各画面の閉じるボタンを統一しました。</li>
+</ul></li>
+<li><h3 class="releaseName">Ver.1.4.6 <small>剣士の詳細・装備変更</small></h3><ul>
+<li>キャラを選ぶと「育成」「装備」「詳細」が縦に並びます。詳細では三面図と技の解説を確認できます。</li>
+<li>装備を替える前に能力値を比較できるようになりました。「冥沙の魔眼」のアイコンも一新しました。</li>
+<li>全剣士に武器や戦い方に合わせた待機モーションを追加しました。</li>
+<li>三蛇と冥沙のHPを2倍にしました。冥沙は攻撃が速くなり、次の技までの間隔も短くなりました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.4.0 <small>新ボス・蛇姫「冥沙」</small></h3><ul>
+<li class="major">新ステージ「忘却の石庭」に蛇姫・冥沙が登場。三蛇を倒すと、石化の魔眼を操る冥沙との戦いが始まります。</li>
+<li>三蛇と冥沙にそれぞれ専用の演出と戦闘曲を追加しました。地穿ちは飛び出しと着地の両方に注意しましょう。</li>
+<li>新しい素材と冥沙の御札を追加。蛇紋の衣、蛇牙の双刃、冥沙の魔眼を作成できます。</li>
+<li>ボスの攻撃に対するジャスト回避の判定を共通化し、蛇牢と波蛇行の進路の縁で接触が抜ける問題を修正しました。</li>
+<li>紅金の攻撃とスキルの手応えを強め、翠の通常攻撃の威力を5％下げました。霞のワープに効果音を追加し、霞の通常攻撃とヴァルターの連射時の停止をなくしました。</li>
+<li>被弾時の演出と効果音、HP表示を調整し、戦闘中のボス切り替えボタンを削除しました。</li>
+</ul></li>
+<li><h3 class="releaseName">Ver.1.3.4 <small>霞のワープ演出</small></h3><ul><li>瞬身斬とジャスト回避で、霞が再び姿を現す瞬間にも花びらが舞うようになりました。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.3.3 <small>霞の攻撃とワープ演出</small></h3><ul>
+<li>霞の通常攻撃5段と、ワープ後のクロス斬りを高速化しました。</li>
+<li>瞬身斬とジャスト回避で姿を消すと、元の位置に花びらの煙幕が広がります。煙幕が見えるように、再出現までの時間を延ばしました。</li>
+<li>投げたクナイに桜色の軌跡を追加しました。</li>
+<li>バージョン番号を3つの数字で表す形式に変更し、大型アップデートを黄色で表示しました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.3.0 <small>新キャラクター・霞</small></h3><ul>
+<li class="major">くノ一「霞（Kasumi）」がガチャに登場。クナイと小刀で素早く5連撃を繰り出します。</li>
+<li>スキル「瞬身斬」はクナイが命中すると敵の近くへ移動し、クロス斬りで追撃します。</li>
+<li>ジャスト回避に成功すると敵の背後に回り込んで反撃します。背後が場外なら、ステージ内で敵に最も近い位置に移動します。</li>
+<li>大きなアップデートを黄色で表示するようにしました。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.2.6 <small>アップデート履歴の整理</small></h3><ul><li>公開版のバージョンごとに変更点をまとめました。</li><li>戦闘の動作や見た目を維持したまま、内部処理を整理しました。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.2.5 <small>ホームメニューの追加と表示の改善</small></h3><ul>
+<li>ホーム右上のメニューに、データ引き継ぎ、作者のX、お問い合わせ案内、アップデート履歴を追加。</li>
+<li>履歴をスクロールしても、見出しと閉じるボタンが表示されるように変更。</li>
+<li>ポップアップ表示中は背景のスクロールを停止し、背景色が変わる不具合を修正。</li>
+</ul></li>
+<li><h3 class="releaseName">Ver.1.2.4 <small>戦闘・育成の調整</small></h3><ul><li>回避・パリィのタイミングヒントを削除。</li><li>VERY HARDの古銭報酬をHARDの4倍に変更。</li><li>レベルアップ費用を調整し、連打時のブラウザ拡大を抑制。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.2.3 <small>白夜の戦闘調整</small></h3><ul><li>月蝕・銀世界の安全地帯、吹雪・赤い目、怒り時の攻撃速度を調整。</li><li>氷柱の破壊と障害物判定、吐息の追尾、雪幻分身の着地を調整。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.2.2 <small>白夜の造形・モーション</small></h3><ul><li>白夜の3Dモデルと氷牙疾走の予備動作を改善。</li><li>雪幻分身の疾走モーションを追加し、咆哮の音量を調整。</li></ul></li>
+<li><h3 class="releaseName">Ver.1.2.1 <small>雪幻分身</small></h3><ul><li>分身の色とカメラの高さを調整。</li></ul></li>
+<li><h3 class="releaseName major">Ver.1.2.0 <small>新ボス・白夜</small></h3><ul><li class="major">氷狼・白夜と新ステージ、専用BGM、素材・装備を追加。</li><li>凍結床、氷柱、突進予告、登場・討伐演出を調整。</li></ul></li>
+<li><h3 class="releaseName major">Ver.1.1.0 <small>データ引き継ぎ</small></h3><ul><li class="major">暗号化された引き継ぎコードでブラウザ間のデータ移行に対応。</li><li>ガチャの排出内容・演出、金の小石の入手率を調整。</li></ul></li>
+<li><h3 class="releaseName major">Ver.1.0.0 <small>新キャラクター</small></h3><ul><li class="major">老剣士ヴァルターを追加。カトラス・銃撃・パリィを実装。</li><li>キャラ名称・アルファベット表記、通常攻撃の連打操作を調整。</li></ul></li>
+<li><h3 class="releaseName major">Ver.0.9.0 <small>ホーム・ガチャ</small></h3><ul><li class="major">キャラ選択・育成画面を見直し、ガチャを追加。</li><li>装備作成とボス・難易度選択のUIを改善。</li></ul></li>
+</ol>
+</dialog>
+<script src="transfer.js"></script><script src="home-menu.js"></script></body></html>

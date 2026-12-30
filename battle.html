@@ -1,0 +1,173 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>もののけ討伐隊</title><link rel="stylesheet" href="version.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#243e54;background:radial-gradient(ellipse at 50% 46%,#fafcff 0,#e4edf4 60%,#cddfeb);height:100dvh;overflow:hidden;font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;user-select:none}
+#stage,canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#stage:before{content:'';position:absolute;bottom:10.8%;width:28%;height:3%;left:36%;background:radial-gradient(ellipse,#41698736,transparent 70%)}
+.detail #stage:before{display:none}
+header,footer,nav,#zoomers,#angles,#tools{display:flex;align-items:center;gap:6px}
+header,footer,#zoomers,#angles,#tools,#modes,#msg{position:absolute}header,footer{left:4vw;right:4vw;justify-content:space-between}
+header{top:max(18px,env(safe-area-inset-top))}footer{bottom:max(17px,env(safe-area-inset-bottom))}
+b{font:500 25px serif;letter-spacing:.24em}small{font:10px Georgia;letter-spacing:.26em;color:#4682a3}
+button,a{font:500 12px inherit;font-family:inherit;font-size:12px;color:inherit;padding:10px 13px;background:#ffffffa8;border:1px solid #ffffffad;cursor:pointer;white-space:nowrap;border-radius:10px;text-decoration:none;backdrop-filter:blur(12px);touch-action:manipulation}
+button[aria-pressed=true],#sword{background:#24445d;color:white;border-color:transparent}
+#zoomers{right:4vw;top:45%;flex-direction:column}#zoomers button{width:38px;height:38px;font-size:18px;padding:0}
+#angles,#tools{left:4vw}#angles{top:39%;flex-direction:column}#tools{top:calc(39% + 144px)}
+#modes{bottom:5%;left:50%;transform:translateX(-50%);background:#fff9;border:1px solid white;border-radius:14px;padding:4px;white-space:nowrap}
+#modes button{width:76px;background:transparent;border:0}#modes button[aria-pressed=true]{background:#24445d}
+#msg{top:50%;width:100%;text-align:center}#count{font:12px Georgia;letter-spacing:1px}
+dialog{width:94vw;border:0;padding:0;background:#eef2f6;border-radius:15px;max-height:93dvh}dialog img{width:100%;max-height:80dvh;object-fit:contain;display:block}dialog button{position:absolute;right:8px;top:8px;background:#24445d;color:white}dialog::backdrop{background:#20334499}
+@media(max-width:760px){
+header,footer{left:12px;right:12px}header{top:max(10px,env(safe-area-inset-top))}nav{gap:4px}button,a{padding:9px 10px}small{display:block;font-size:8px}b{font-size:19px}#angles{left:11px;top:calc(11px + max(44px,env(safe-area-inset-top)));flex-direction:row;gap:3px}#angles button{padding:6px 8px;font-size:11px}#tools{left:auto;right:12px;top:calc(11px + max(44px,env(safe-area-inset-top)))}#tools button{padding:6px 11px}
+#zoomers{right:10px;top:auto;bottom:17%}
+#modes{bottom:calc(43px + max(12px,env(safe-area-inset-bottom)))}footer{bottom:max(10px,env(safe-area-inset-bottom))}#count{font-size:11px}
+}
+@media(max-height:550px){#tools{top:73%}#angles{top:25%}#modes{bottom:2%}#count{display:none}footer{left:auto}}
+</style>
+<style>
+body{background:radial-gradient(ellipse at 57% 43%,#f7fbfd 0,#dcebf4 56%,#bed6e7 100%);color:#163750;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+body:not(.static) #stage:before,.static #shadow,.static #panel,.static #transport,.static #fx,body:not(.static) #sword{display:none}
+#stage:before{left:calc(36% + 98px)}
+#shadow{position:absolute;transform:translate(-50%,-50%);background:radial-gradient(ellipse,#23496947,transparent 70%);pointer-events:none}
+#fx{pointer-events:none}
+header{top:24px}header,footer{left:3vw;right:3vw}
+#panel,#transport{position:absolute;background:#f9fdffdb;border:1px solid #ffffffcf;box-shadow:0 8px 30px #2e668711;backdrop-filter:blur(14px);border-radius:20px}
+#panel{width:235px;left:3vw;top:48%;transform:translateY(-50%);padding:18px}
+.group{display:grid;gap:5px;grid-template-columns:repeat(2,1fr)}
+.group+div{margin-top:10px}
+#panel button{background:#e0edf5a8;border:1px solid #729abc24;font-size:13px;padding:11px 3px}
+#panel button[aria-pressed=true]{background:#174463;color:white;box-shadow:0 3px 8px #165b7c25}
+#panel button:active{transform:translateY(1px)}
+
+.move{grid-template-columns:repeat(4,minmax(0,1fr))}
+.move button:nth-child(n+3){grid-column:span 2}
+.group.combo{grid-template-columns:repeat(3,1fr)}
+.combo button:nth-child(n+4){grid-column:span 3}
+#panel .skill{color:#006597;background:linear-gradient(115deg,#d1efff,#bce9f1)}
+#panel .skill[aria-pressed=true]{background:linear-gradient(115deg,#175077,#0d94a8)}
+.opts{display:flex;justify-content:space-around;align-items:center;font-size:12px}
+.opts label{display:flex;align-items:center;gap:3px;cursor:pointer}input{accent-color:#217595}
+#transport{left:calc(50% + 98px);bottom:69px;transform:translateX(-50%);width:min(47vw,510px);padding:11px 16px}
+.meta,.bar{display:flex;align-items:center;gap:6px}
+.meta{justify-content:space-between;font-size:12px;margin-bottom:6px}
+#name{font-weight:600}#seconds{font-size:11px;letter-spacing:.055em;font-variant-numeric:tabular-nums;color:#426781}
+.bar button{padding:0;width:31px;height:30px;font-weight:600;background:transparent;border:0;backdrop-filter:none;border-radius:50%}
+.bar #play,.bar button[aria-pressed=true]{background:#174463;color:white}
+.bar #speed{width:44px}
+#seek{width:40px;flex:1;cursor:pointer;height:5px;border-radius:10px;appearance:none;background:linear-gradient(90deg,#2c88b0 var(--pct),#d8e7ef var(--pct))}
+#seek::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:100%;background:#24658a}
+#angles{left:50%;top:24px;transform:translateX(-50%);flex-direction:row}
+#tools{left:auto;right:3vw;top:80px}
+#zoomers{right:3vw}
+#modes{left:calc(50% + 98px);bottom:15px}
+@media(max-width:1050px) and (min-width:761px){#angles{left:42%}#panel{width:194px;padding:12px}#transport{bottom:76px}#panel button{padding:9px 1px}}
+@media(max-width:760px){
+header,footer{left:10px;right:10px}header{top:10px}
+#tools,#angles{top:53px;transform:none}#angles{left:10px}#tools{right:10px}
+#panel,#transport{width:calc(100% - 20px);left:10px;transform:none;border-radius:14px;top:auto}
+#panel{bottom:calc(45px + env(safe-area-inset-bottom));padding:7px;display:grid;grid-template-columns:1fr 1.08fr;gap:5px}
+#panel .group{margin:0;gap:4px}
+#panel button{padding:0;height:28px;font-size:12px}
+.opts{grid-column:span 2;position:absolute;bottom:calc(100% + 81px);left:4px;gap:6px;font-size:11px}
+.opts input{margin:0;width:13px;height:13px}
+#transport{bottom:calc(159px + env(safe-area-inset-bottom));padding:7px 12px}
+.meta{margin-bottom:2px}
+#modes{left:auto;right:10px;bottom:calc(231px + env(safe-area-inset-bottom));transform:none;padding:2px}
+#modes button{width:47px;padding:5px 0;font-size:11px}
+#zoomers{right:10px;bottom:calc(270px + env(safe-area-inset-bottom))}
+#zoomers button{width:31px;height:31px;padding:0;font-size:15px}
+footer{bottom:calc(5px + env(safe-area-inset-bottom))}footer a{padding:7px 10px}
+.static #modes{left:50%;right:auto;transform:translateX(-50%);bottom:calc(49px + env(safe-area-inset-bottom))}
+.static #zoomers{bottom:18%}
+#stage:before{left:36%}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #panel{display:block;top:50%;bottom:auto;transform:translateY(-50%);left:10px;width:160px;padding:6px}
+ #panel button{padding:4px 0;font-size:11px}.opts{position:static;margin-top:4px}
+ #tools,#zoomers,#modes,#count,small{display:none}
+ #angles{top:42px;left:auto;right:8px;transform:none;gap:2px}#angles button{padding:5px;font-size:11px}
+ #transport{bottom:6px;left:50%;transform:translateX(-50%);width:35vw;padding:5px 9px}
+ footer{left:auto;right:8px;bottom:9px}footer a{padding:5px}
+ header{top:4px}header button{padding:5px}b{font-size:16px}
+}
+</style>
+<link rel="preload" href="mon.webp" as="image"><link rel="stylesheet" href="dojo.css"><link rel="stylesheet" href="forge.css">
+<script src=sound.js></script>
+<script>const isHigan=new URLSearchParams(location.search).get('hero')==='higan'
+const isKasumi=new URLSearchParams(location.search).get('hero')==='kasumi'
+if(new URLSearchParams(location.search).has('studio'))location.replace('./')
+const isPirate=new URLSearchParams(location.search).get('hero')==='pirate'
+const isAka=new URLSearchParams(location.search).get('hero')==='aka'
+const isSui=new URLSearchParams(location.search).get('hero')==='sui'
+const inDojo=!new URLSearchParams(location.search).has('studio');document.documentElement.classList.toggle('dojo',inDojo)</script>
+
+<div id=shadow></div>
+<div id=stage></div><canvas id=fx></canvas>
+<div id=msg>読み込み中…</div>
+<aside id="intro">
+<button id="hearIntro" hidden>タップして開始</button><button id="skipIntro">スキップ ▸▸</button>
+<div id="placard"><div id="chapter"></div><div id="legend"></div></div>
+</aside>
+<aside id="sealGate" hidden><div>
+<div id="sealPicture"></div><small id="gateDifficulty">VERY HARD</small>
+<h2 id="sealTitle"></h2>
+<p id="sealExplain"></p>
+<button id="spendSeal">御札を1枚使って挑戦</button><a href="./">ホームへ戻る</a>
+</div></aside>
+<main id=hud>
+<div id=title><svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="25" cy="25" r="22"/><path d="M6 18Q17 17 25 26Q34 14 44 17L31 30L33 36L25 32L17 36L19 30ZM17 13L25 21L33 13"/></svg><div><div id="titleName">凛</div><sub><span id="titleRoman">Rin</span><span id=place>月影の森</span></sub></div></div>
+<div id=links><button id=bgm aria-pressed="true">BGM</button><button id=sfx aria-label="全体の音声" aria-pressed="true">音入</button><button id=restart aria-label="最初の位置に戻る">↺</button><a href="./">ホーム</a></div>
+<div id=healthPanel><div id=vitals><div><strong id="heroName">凛</strong><span id=lifeN>100 / 100</span><div class="hpTrack"><i id="lifeTrail" class="hpTrail" aria-hidden="true"></i><i id=life></i></div></div><div><strong id=foename>大鬼・朱嶽</strong><span id="bossDifficulty">NORMAL</span><div class="hpTrack"><i id="enemyTrail" class="hpTrail" aria-hidden="true"></i><i id=enemyLife></i></div></div></div>
+<div id="traitBuff" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 12 12 23 2 12Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="healMark" d="M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5Z"/><path class="powerMark" d="m12 5 5 9-4-2v6h-2v-6l-4 2Z" fill="currentColor"/><path class="speedMark" d="M8 8l4 4-4 4m5-8 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path class="critMark" d="m12 4 2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="currentColor"/></svg><span id="traitValue"></span></div>
+<div id=stat><span id=hits>0</span> HIT <span id=damage></span></div></div>
+<div id=tell></div><div id=notice></div>
+<div id=over hidden><div><h1 id=verdict></h1><section id="fightReport" aria-label="今回の戦績"></section><div id=loot></div><div class="resultActions"><button id=retry>再戦</button><a href="./">ホームに戻る</a></div></div></div>
+
+<div id=stick aria-label="移動"><div id=knob></div></div>
+<div id=act>
+<button id=hit><svg viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M13 33L43 4Q40 14 16 36Z" fill="currentColor"/><path stroke-width="3" d="M8 28L21 41M5 44L15 34"/><path d="M3 26Q9 10 31 5Q13 12 3 26Z"/></svg>攻撃<div id=pips><i></i><i></i><i></i></div></button>
+<button id=evade><svg viewBox="0 0 32 26" fill="currentColor"><path d="M1 8L20 3L16 9L31 4L23 18L8 24L14 15L0 20L9 12Z"/></svg>回避</button>
+<button id=tech><svg viewBox="0 0 36 28" fill="currentColor"><path d="M1 5L13 8L21 1L16 12L35 4L25 17L14 19L9 27L8 17L0 14L9 12Z"/></svg>連撃<span id=ct></span></button>
+</div>
+<div id=help><span>攻撃連打・長押しで三連　・　寸前の回避で連撃CTリセット</span><span>WASD 移動　　J 連打・長押しで三連　　Shift 回避　　E 連撃</span></div>
+</main>
+<script>
+if(inDojo)window.battleAudio.bind()
+if(isHigan){
+ document.title='もののけ討伐隊 ｜ 彼岸'
+ document.querySelector('#tech svg').nextSibling.nodeValue='巨大鎌'
+ document.querySelector('#help span').textContent='連打・長押しで大鎌三連撃　・　巨大鎌で前方を薙ぎ払う'
+ document.querySelector('#help span:last-child').textContent='WASD 浮遊移動　 J 三連撃　 Shift 回転回避　 E 巨大鎌'
+}
+if(isKasumi){
+ document.title='もののけ討伐隊 ｜ 霞'
+ document.querySelector('#tech svg').nextSibling.nodeValue='瞬身斬'
+ document.querySelector('#pips').append(document.createElement('i'),document.createElement('i'))
+ document.querySelector('#help span').textContent='連打・長押しで五連撃　・　クナイ命中で瞬身斬'
+ document.querySelector('#help span:last-child').textContent='WASD 移動　 J 五連撃　 Shift 回避　 E 瞬身斬'
+}
+if(isPirate){
+ document.title='もののけ討伐隊 ｜ ヴァルター'
+ document.querySelector('#tech svg').nextSibling.nodeValue='水弾'
+ document.querySelector('#evade svg').nextSibling.nodeValue='パリィ'
+ document.querySelector('#evade path').setAttribute('d','M16 1L29 5Q29 19 16 25Q3 19 3 5ZM16 5L7 8Q8 16 16 21Z')
+ document.querySelector('#pips').append(document.createElement('i'))
+ document.querySelector('#help span').textContent='連打・長押しで斬撃2回＋銃撃2回　・　パリィ成功で2連射'
+ document.querySelector('#help span:last-child').textContent='WASD 移動　 J 連打・長押しで四連　 Shift パリィ → 2連射　 E 水弾'
+}
+if(isAka){
+ document.title='もののけ討伐隊 ｜ 紅金 ｜ 大剣の剣士'
+ document.querySelector('#help span').textContent='連打・長押しで大剣三連斬　・　炎旋斬で周囲を攻撃'
+ document.querySelector('#help span:last-child').textContent='WASD 移動　 J 三連斬　 Shift 回避　 E 炎旋斬'
+ document.querySelector('#tech svg').nextSibling.nodeValue='炎旋斬'
+ document.documentElement.classList.add('aka')
+}
+if(isSui){
+ document.title='もののけ討伐隊 ｜ 翠 ｜ 風の剣士'
+ document.querySelector('#help span').textContent='連打・長押しで三連射　・　風巻で竜巻を放つ'
+ document.querySelector('#help span:last-child').textContent='WASD 移動　 J 三連射　 Shift 回避　 E 風巻'
+ document.documentElement.classList.add('sui')
+ document.querySelector('#tech path').setAttribute('d','M17 26Q23 22 15 20Q5 17 13 15Q24 13 27 11Q21 13 10 12C-4 9 3 2 17 2C32 1 38 6 31 10Q32 5 18 5C7 5 6 9 15 9Q33 8 31 13Q29 17 15 17Q29 21 17 26Z')
+ document.querySelector('#tech svg').nextSibling.nodeValue='風巻'
+}
+</script>
+<script src=three.min.js></script><script src=software.js></script><script src=motion.js></script><script src=aka.js></script><script src=aka-fire.js></script><script src=pirate.js></script><script src=blade-fx.js></script><script src=aka-battle.js></script><script src=ninja.js></script><script src=ninja-motion.js></script><script src=ninja-battle.js></script><script src=katana.js></script><script src=higan.js></script><script src=higan-battle.js></script><script src=kagerou.js></script><script src=mirror-hall.js></script><script src=view.js></script><script src=forest.js></script><script src=oni.js></script><script src=dragon.js></script><script src=train.js></script><script src=levels.js></script><script src=forge.js></script><script src=medusa.js></script><script src=wolf.js></script><script src=dojo.js></script><script src=player.js></script></html>

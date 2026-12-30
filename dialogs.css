@@ -1,0 +1,93 @@
+dialog[id] button.dialogClose{
+ display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;
+ border:1px solid #83adc678;border-radius:8px;background:#102437;color:#e5f5ff;
+ box-sizing:border-box;cursor:pointer;touch-action:manipulation
+}
+dialog[id] button.dialogClose:enabled:hover{background:#234258}
+dialog[id] button.dialogClose:focus-visible{outline:2px solid #ffdb98;outline-offset:-3px}
+dialog[id] button.dialogClose:disabled{cursor:default;opacity:.45}
+/* Match the visual cross of the 24px summon glyph without font metrics. */
+dialog[id] button.dialogClose::before,
+dialog[id] button.dialogClose::after{
+ content:"";grid-area:1/1;width:17px;height:2px;border-radius:1px;
+ background:currentColor;transform:rotate(45deg);pointer-events:none
+}
+dialog[id] button.dialogClose::after{transform:rotate(-45deg)}
+
+/* Shared shell. Screen styles own dimensions and content layout. */
+dialog.gameDialog{
+ box-sizing:border-box;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+ padding:0 var(--inset,0px) var(--inset,0px);
+ border:1px solid #b69b68;border-radius:16px;color:#eff5fc;
+ background:linear-gradient(150deg,#192f43,#091828 75%);
+ box-shadow:0 20px 80px #010712b3
+}
+dialog.gameDialog::backdrop{background:#030b18c9;backdrop-filter:blur(5px)}
+.gameDialog .dialogHeader{
+ position:sticky;top:0;z-index:12;flex:none;display:flex;align-items:center;
+ justify-content:space-between;gap:10px;text-align:left;
+ margin:0 calc(0px - var(--inset,0px)) var(--inset,0px);padding:10px 16px;
+ background:linear-gradient(100deg,#1d374b,#102336);border-bottom:1px solid #d6b77e52
+}
+.gameDialog .dialogTitle{
+ margin:0;padding:0;color:#ffe2a9;font:700 21px/1.35 "Yu Mincho",serif;
+ letter-spacing:.07em;overflow-wrap:anywhere
+}
+.gameDialog .dialogTitle::before{content:none}
+@media(max-width:540px){
+ .gameDialog .dialogHeader{padding:7px 10px;gap:6px}
+ .gameDialog .dialogTitle{font-size:17px;letter-spacing:.04em}
+}
+.gameDialog .dialogButton{
+ box-sizing:border-box;min-height:44px;padding:10px 13px;border-radius:9px;
+ border:1px solid #769bb480;cursor:pointer;touch-action:manipulation;
+ font:600 14px/1.4 system-ui;color:#e6f1fa;background:#163047
+}
+.gameDialog .dialogButton.primary{
+ background:linear-gradient(110deg,#ffe3a9,#e9b465);color:#291e10;
+ border-color:#f2c27b;font-weight:700
+}
+.gameDialog .dialogButton.danger{color:#fff1e8;background:#81363a;border-color:#ed9a86}
+.gameDialog .dialogButton:is(:disabled,[aria-disabled=true]){
+ color:#afc3d3;background:#24374a;border-color:#40566a;cursor:default;opacity:1
+}
+.gameDialog .dialogButton:focus-visible{outline:2px solid #ffdb98;outline-offset:2px}
+@media(hover:hover){
+ .gameDialog .dialogButton:not(:disabled,[aria-disabled=true]):hover{filter:brightness(1.13)}
+}
+.gameDialog .dialogButton:not(:disabled,[aria-disabled=true]):active{filter:brightness(.9)}
+
+/* Shared selection state. Difficulty buttons supply their own --hue. */
+.gameDialog{--divider:1px solid #a6c9e12e;--hue:#ffce7d}
+.gameDialog .dialogChoice{
+ cursor:pointer;touch-action:manipulation;min-height:44px
+}
+.gameDialog .dialogChoice:focus-visible{outline:2px solid #ffedbd;outline-offset:-3px}
+.gameDialog .dialogChoice[aria-pressed=true]{
+ border-color:var(--hue);color:var(--hue);
+ background:linear-gradient(135deg,color-mix(in srgb,var(--hue) 21%,#102033),#142338);
+ box-shadow:inset 0 -3px var(--hue)
+}
+.gameDialog .dialogTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;border-bottom:var(--divider)}
+.gameDialog :where(.dialogTabs) .dialogChoice{
+ border:none;border-radius:6px 6px 0 0;background-color:transparent;padding:10px 0;
+ font:700 clamp(12px,3.6vw,15px) system-ui;color:#b4c9da
+}
+
+.gameDialog .dialogScroll{
+ min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:8px
+}
+.gameDialog .sectionTitle,.gameDialog .dialogSection>summary{color:#ffe1a5;font-weight:600}
+.gameDialog .dialogSection{border-top:var(--divider);margin-top:12px;padding-top:12px}
+.gameDialog .dialogSection>summary{cursor:pointer;font-size:14px}
+.gameDialog :is(.req,#pocket,#stoneCount,#smithMoney,#stock){font-variant-numeric:tabular-nums}
+.gameDialog .need{color:#ffaf93}
+.gameDialog .enough{color:#d2eed7}
+
+/* Read-only, unequipped values from the current level table. */
+.gameDialog .baseBlock{grid-column:1/-1;border-top:var(--divider);padding-top:14px}
+.gameDialog .statList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:1px 18px;margin:8px 0 0;font:13px/1.5 system-ui}
+.statList>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:var(--divider)}
+.statList dt{color:#bbd1df}
+.statList dd{margin:0;color:#f5fbff;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.traitState{display:inline-block;margin-left:10px;color:#ffda92;font:12px system-ui}

@@ -1,0 +1,185 @@
+#forgeButton,#smith button:where(:not(.dialogButton,.dialogClose,.dialogChoice)){font:inherit;cursor:pointer;color:inherit}
+#forgeButton{display:flex;align-items:center;width:100%;gap:12px;margin:14px 0 0;padding:13px 18px;border:1px solid #caa16887;border-radius:10px;background:linear-gradient(100deg,#5b442a8c,#172433 75%);color:#ffdfa0;font-weight:700;letter-spacing:.08em}
+#forgeButton svg{width:24px;height:24px}
+#gearInfo{margin-left:auto;font-size:13px;letter-spacing:.02em}
+#over>div{width:min(94vw,490px);color:#f3f6fa;border:1px solid #b19665;border-radius:16px;background:linear-gradient(155deg,#1a3445,#0a1726 60%);box-shadow:0 18px 90px #020816bb;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;max-height:92dvh;padding:0}
+#smith button:where(:not(.dialogButton,.dialogClose,.dialogChoice)){border:none;border-radius:7px;padding:9px 4px;background:#273e52;font-size:13px}
+#feedback{position:sticky;z-index:2;background:#14293a;display:flex;align-items:center;padding:10px 17px;color:#ffe1a1}
+.smithInner{padding:0 16px}
+#bonus{font:600 14px system-ui;text-align:center;padding:14px 0;color:#9be6dc}
+.lootRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#tabs{margin:20px 0 10px;}
+
+.lootTile{display:flex;flex-direction:column;align-items:center;border-radius:9px;border:1px solid #415269;background:#0b1826;gap:3px;padding:4px 0 9px;font:600 clamp(11px,3.3vw,14px) system-ui}
+.lootArt{display:block;width:min(85%,92px);aspect-ratio:1;background:url(loot.webp) no-repeat;background-size:300% 300%}
+.lootTile em{color:#ffe1a1;font:700 14px system-ui}
+.lootTile small{color:#a8bcd0;font:11px system-ui;letter-spacing:0}
+#plans{margin-top:10px}
+.recipe{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:12px 0;border-bottom:var(--divider)}
+.recipe strong{font:700 17px serif}
+.recipe small{color:#ffd695;background:#cfa0541a;padding:3px 5px;margin-right:8px;border-radius:4px}
+.effect{color:#9ce5d9;font-size:13px;margin:4px 0}
+.req,.saveNote{font-size:12px;color:#a6bdd2}
+
+#plans button{padding:13px 7px;min-width:78px;flex-shrink:0}
+.saveNote{text-align:center}
+#feedback{bottom:0;justify-content:center;padding:13px 3px;font-size:13px;border-top:var(--divider)}
+#hud #over{touch-action:pan-y}
+#over>div{padding:18px 14px}
+#over #verdict{margin:0 0 12px;font-size:36px}
+#over .dropsHead{font:600 14px system-ui;margin-bottom:14px;color:#e3f5ff}
+#over .miss .lootArt{filter:grayscale(1);opacity:.54}
+#over .miss em{color:#98acbd;font-weight:400}
+#over .won{border-color:#edc57e;box-shadow:inset 0 -24px 24px #94611a29}
+#over a,#over button{padding:12px 0;margin:9px 0 0;border-radius:9px;width:100%;font-size:14px}
+#over a.toForge{background:#ffdc98;color:#172433;font-weight:700;margin-top:17px}
+#over>div>a{border:none;background:transparent}
+@media(max-height:550px){#over .lootArt{width:46px}#over>div{padding:8px}#over #verdict{font-size:22px;margin:0}#over .dropsHead{margin:4px}#over button,#over a,#over a.toForge{margin-top:5px;padding:7px}}
+#smith{max-height:min(94dvh,900px)}
+#smith:focus-visible{outline:1px solid #ffdb96}
+#smith button:focus-visible,#forgeButton:focus-visible{outline:2px solid #abf5ff;outline-offset:1px}
+@media(max-width:380px),(max-height:730px){
+ .smithInner{padding:0 10px}
+ #tabs{margin-top:10px}
+ #bonus{padding:8px 0}
+ .lootArt{width:min(80%,68px)}
+ .recipe{padding:8px 0}
+ .req{font-size:11px}
+}
+@media(max-height:440px){
+ #hud #over>div{width:min(94vw,560px);padding:6px 12px;max-height:98dvh}
+ #hud #over .lootTile{display:grid;grid-template-columns:38px 1fr;gap:0;padding:5px}
+ #hud #over .lootArt{width:38px;grid-row:1/4}
+ #hud #over a,#hud #over button{padding:6px}
+}
+.gearArt{box-sizing:border-box;flex:none;aspect-ratio:1;background:#061222 center/contain no-repeat;border-radius:12%;border:1px solid var(--ink);box-shadow:inset 0 0 0 2px #071522,inset 0 0 0 3px color-mix(in srgb,var(--ink) 32%,transparent),inset 0 0 16px #528bb348}
+#smithMoney{font:600 clamp(11px,3vw,14px) system-ui;color:#ffe2a0;margin-left:auto}
+.recipe>.gearArt{width:clamp(50px,15vw,76px);flex:none}
+.recipe>div{flex:1;min-width:0}
+.recipe{gap:10px}
+@media(max-width:400px){.recipe{gap:6px}.recipe strong{font-size:15px}.recipe small{margin-right:4px;padding:2px 3px}.req{font-size:11px;line-height:1.6}.req span{white-space:nowrap;display:inline-block}#plans button{min-width:66px;font-size:12px}.effect{font-size:12px}}
+.wallet,.bounty,.prize{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;color:#ffdea0;border:1px solid #dfaf604f;background:#121e2f;border-radius:30px}
+.wallet{padding:3px 14px 3px 5px;font-size:12px;color:#e8c895;flex-wrap:wrap}
+.wallet img{width:32px;height:32px}
+.wallet output{font-size:16px;font-weight:700;color:#ffe6af}
+.bounty{position:absolute;bottom:14px;right:14px;padding:3px 10px 3px 4px;gap:5px;font:bold 13px system-ui;background:#0e182ae6}
+.bounty i{width:24px;height:24px;background:url(mon.webp) center/contain no-repeat}
+.prize{margin:0 0 15px;padding:8px 12px;text-align:left;border-radius:10px;font-size:12px;gap:10px;background:linear-gradient(115deg,#65431e77,#132030)}
+.prize img{width:56px;height:56px;filter:drop-shadow(0 1px 7px #ffb32e55)}
+.prize strong{display:block;font:bold 23px system-ui;white-space:nowrap;color:#ffe498}
+.prize div:last-child{margin-left:auto;text-align:right;color:#cad9e4}
+.prize div:last-child strong{font-size:16px;color:#fff}
+@media(prefers-reduced-motion:no-preference){
+ .prize img{animation:coinArrival .65s ease-out}
+ @keyframes coinArrival{from{transform:translateY(-8px) rotateY(270deg) scale(.65)}to{transform:none}}
+}
+@media(max-width:390px){.wallet{gap:4px;padding-right:9px}.wallet img{width:26px;height:26px}.wallet output{font-size:14px}.prize{gap:6px;padding:7px}.prize img{width:42px;height:42px}.prize strong{font-size:19px}}
+@media(max-height:550px){.prize{padding:3px 10px;margin-bottom:4px}.prize img{width:30px;height:30px}.prize strong,.prize div:last-child strong{display:inline-block;margin-left:6px;font-size:15px}}
+section.purse{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin:16px 0 0}
+.purse .wallet{flex:1;max-width:245px;flex-wrap:nowrap;white-space:nowrap}
+.purse output{margin-left:auto}
+.purse .wallet:last-child{background:linear-gradient(115deg,#322543,#172438);border-color:#bd92d65c;color:#f1d6ff}
+.hunts{margin-top:18px}
+.hunts small{letter-spacing:.02em;font-size:12px}
+.bounty{gap:4px;font-size:12px}
+.payout{margin:0 0 14px;border:1px solid #ac864b80;border-radius:10px;overflow:hidden;background:#101c2a}
+.payout .prize{border:none;border-radius:0;margin:0}
+.breakdown{font:12px system-ui;padding:6px 2px;background:#ffcf7610;color:#ffdaa0}
+.rareRow{display:flex;align-items:center;gap:7px;padding:6px 12px;font:600 13px system-ui;color:#e5e9ef}
+.rareRow img{width:35px;height:35px}
+.rareRow strong{color:#a4b3c3;font-size:12px}
+.rareRow span{margin-left:auto;font-weight:400}
+.rareRow.found{background:linear-gradient(115deg,#54395d,#221a3a);color:#ffe8bb}
+.rareRow.found strong{color:#ffda78;font-size:15px}
+@media(max-width:410px){section.purse{gap:6px}.purse .wallet{gap:4px;padding:4px 8px 4px 4px;font-size:11px}.purse img{width:24px;height:24px}.purse output{font-size:13px}.hunts small{font-size:11px}.rareRow{padding:6px;gap:4px;font-size:12px}}
+@media(max-height:550px){.payout{display:grid;grid-template-columns:1fr 1fr;margin:0}.rareRow{grid-column:2;grid-row:1/3;flex-wrap:wrap;justify-content:center;gap:5px;padding:2px}.rareRow span{margin:0}.rareRow img{width:28px;height:28px}.breakdown{padding:2px;font-size:10px}.payout .prize{padding:2px 5px;gap:4px}.payout .prize strong,.payout .prize div:last-child strong{display:block;font-size:13px;margin:0}}
+.lootTile{position:relative}.lootTile .lootGrade{position:absolute;left:3px;top:3px;padding:2px 5px;color:#ffe4a6;background:#0e182ae6;font:bold 11px system-ui;border-radius:4px}
+#smith{width:min(95vw,610px)}
+
+.rank1{--ink:#adcbd8}.rank2{--ink:#7fe7d4}.rank3{--ink:#dbabff}.rank4{--ink:#ffd17b}
+.recipe small{color:var(--ink);background:#ffffff0c;display:inline-block}
+.recipe>div{flex:1;min-width:0}
+.recipe{gap:12px}
+.req{display:flex;gap:4px 10px;flex-wrap:wrap}
+.req span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.req .lootArt{width:23px}
+.ranks,.filters{color:#bccee1;font:12px/1.6 system-ui;margin:12px 0}
+.filters{display:flex;gap:8px;align-items:center}
+.filters select{background:#192e40;color:#ffdfa0;font-size:14px;padding:7px;border:1px solid #526779;border-radius:6px;flex:1}
+#bonus{line-height:1.7}
+@media(max-width:480px){
+.smithInner{padding:0 10px}.recipe{display:grid;grid-template-columns:72px 1fr;gap:5px 10px}
+.recipe>div{grid-column:2;grid-row:1/3}.recipe>.gearArt{margin:auto;width:60px}
+#plans button{padding:10px 2px;align-self:start}.recipe strong{display:block;margin-top:3px}
+}
+
+.stockBox{color:#f7d798;background:#08152580;padding:9px 12px;border-radius:7px;font-size:13px}
+
+#stock{margin-top:10px}
+#stock .lootArt{width:48px}
+#stock .lootTile strong{font-size:12px}
+#over .resultActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#over .resultActions>*{display:grid;place-items:center;margin:0;padding:13px 3px;font-weight:bold}
+#over .resultActions a{background:#254158;border:1px solid #567088}
+.lootTile .lootGrade,.recipe .req small{color:var(--ink)}
+.recipe .req small{font:bold 10px system-ui;margin:0;padding:1px 3px}
+#over .wonItems{display:flex;justify-content:center;flex-wrap:wrap;gap:7px}
+#over .wonItems .lootTile{flex:0 1 30%;min-width:0;display:flex;justify-content:center;padding:6px 2px;gap:2px}
+#over .wonItems strong{font-size:clamp(11px,3vw,14px);line-height:1.35}
+#over .wonItems :is(img,.lootArt){width:min(82%,74px);height:auto;aspect-ratio:1;object-fit:contain}
+@media(max-height:550px){
+ #over .payout{display:block}
+ #over .wonItems .lootTile{flex-basis:18%;font-size:11px}
+ #over .wonItems :is(img,.lootArt){width:36px}
+ #over .wonItems .lootGrade{font-size:9px;left:0;top:0;padding:1px}
+ #over .wonItems strong,#over .wonItems em{font-size:11px}
+}
+.rewardFlash{--shine:#89f6ff;position:fixed;left:50%;top:32%;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:19px;width:min(90vw,390px);padding:17px 10px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,#091b2bf7 12% 88%,transparent);color:var(--shine);animation:prizeIn 1.5s both;text-align:left;border-block:1px solid;border-image:linear-gradient(90deg,transparent,var(--shine),transparent) 1}
+.rewardFlash.crafted{--shine:#ffce78}
+.rewardFlash strong{display:block;color:white;text-shadow:0 0 15px var(--shine);font:bold 23px/1.55 serif}
+.rewardLabel{font:700 13px system-ui;letter-spacing:.13em}
+.rewardSign{display:grid;place-items:center;position:relative;width:62px;height:62px;filter:drop-shadow(0 0 10px var(--shine))}
+.rewardSign:before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid;animation:ringOut .8s ease-out both}
+.rewardSign .gearArt{width:60px;animation:hammerIn .36s ease-out}
+.upMark{font:bold 49px/1 system-ui;animation:ascend .55s ease-out}
+.rewardSpark{position:absolute;left:50%;top:50%;width:3px;height:6px;background:var(--shine);animation:burstOut .84s ease-out both}
+@keyframes prizeIn{0%,100%{opacity:0}12%,77%{opacity:1}}
+@keyframes ascend{from{transform:translateY(30px);opacity:0}}
+@keyframes hammerIn{0%{transform:scale(1.8)}45%{transform:scale(.83)}}
+@keyframes ringOut{to{transform:scale(2.5);opacity:0}}
+@keyframes burstOut{from{opacity:0}18%{opacity:1}to{transform:translate(var(--tx),var(--ty)) rotate(145deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rewardSign *,.rewardSign:before{animation:none!important}.rewardSpark{display:none}}
+/* Reserve a full line for the balance on small screens. */
+@media(max-width:480px){
+ #smith .dialogHeader{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:0}
+ #smithMoney{grid-column:1;margin:0}
+ #closeSmith{grid-column:2;grid-row:1/3}
+}
+
+/* Equipped items in the hero panel and smith. */
+.gearSlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.gearSlots .gearSlot{
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:center;
+ gap:5px;padding:9px 4px;cursor:pointer;touch-action:manipulation;
+ border:1px solid #61829a70;border-radius:9px;background:#0c2032;color:#eff5fc;
+ font:700 14px/1.35 system-ui;overflow-wrap:anywhere
+}
+.gearSlot small{font:600 12px/1.4 system-ui;color:#ffdda1}
+.gearSlot .gearArt,.gearSlot .slotEmpty{box-sizing:border-box;width:48px;height:48px}
+.gearSlot .slotEmpty{display:grid;place-items:center;font:24px system-ui;color:#83abbf;border:1px dashed #598099;border-radius:8px}
+.gearSlots .gearSlot:hover{border-color:#b2dbef}
+
+@media(max-width:640px){
+ .gearSlots{gap:4px}
+ .gearSlots .gearSlot{padding:6px 2px;gap:3px;font-size:12px}
+ .gearSlot .gearArt,.gearSlot .slotEmpty{width:34px;height:34px}
+}
+#fightReport{margin:8px 0 12px;padding:10px 12px;background:#081927a6;border:1px solid #7599af52;border-radius:10px;font:13px/1.45 system-ui}
+#fightReport h2{color:#ffdb96;font:bold 16px serif;margin:0}
+#fightReport p{margin:4px 0 8px;color:#bed8e6;font-size:12px}
+#fightReport dl{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:8px}
+#fightReport dl>div{border-top:1px solid #9fc2d433;padding-top:5px}
+#fightReport dt{font-size:12px;color:#bdd2e3}
+#fightReport dd{margin:0;font-weight:bold;font-size:16px;font-variant-numeric:tabular-nums}
+#fightReport strong{display:block;width:fit-content;margin:2px auto;background:#ffda8a;color:#472805;font:bold 11px/1.7 system-ui;border-radius:4px;padding:0 6px}
+@media(max-height:520px) and (min-width:580px){#fightReport dl{grid-template-columns:repeat(4,1fr)}#fightReport{padding:6px;margin:4px 0}}
