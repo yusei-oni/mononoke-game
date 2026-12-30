@@ -1,0 +1,122 @@
+#trainOpen,#academy button:where(:not(.dialogButton,.dialogClose)){font:inherit;cursor:pointer;border:1px solid #6aa4a994;color:#dcfffb;background:#143941;border-radius:9px;padding:10px}
+#trainOpen{display:flex;align-items:center;gap:12px;margin-top:14px;width:100%;padding:12px 18px;background:linear-gradient(105deg,#1c5759,#102535 80%);letter-spacing:.08em;font-weight:700}
+#trainOpen svg{width:24px;height:24px;color:#97ece2}
+#levelLine{font:600 13px system-ui;margin-left:auto;letter-spacing:0}
+.roster button .rosterLevel{display:inline-block;font:600 11px system-ui;vertical-align:middle;letter-spacing:0}
+#academy{width:min(94vw,480px);font:14px system-ui;font-variant-numeric:tabular-nums}
+.levelHead,.levelHead>span,.trainees,.trainees button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.academyBody{padding:14px 16px}
+#academy .trainees button{flex:1;justify-content:center;padding:0 8px;overflow:hidden;color:#c6dbe5;background:#0f1c2d;border-color:#405566;font:bold 17px serif}
+#academy .trainees button[aria-pressed=true]{border-color:#96eddb;background:#254b54;color:white}
+.levelHead{margin:14px 0 6px;flex-wrap:wrap}
+.levelIdentity{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#levelRange{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.levelHead>span{margin-left:auto;white-space:nowrap}
+.levelHead strong{font-size:18px}.levelHead>span{color:#ffe3a9;font-weight:600}.levelHead img{width:26px}
+.levelTrack{height:4px;background:#091425;border-radius:4px;overflow:hidden;margin-bottom:10px}
+.levelTrack i{display:block;background:#8deada;height:100%;transition:width .3s}
+.trainRow{display:grid;align-items:center;grid-template-columns:1.5fr 1fr 1fr;padding:8px 0;border-bottom:var(--divider);text-align:right}
+.trainRow>:first-child{text-align:left;font-size:13px}
+.trainRow strong,#trainMessage{color:#96e6ce}
+.trainHint,.labels,#academy details p{font-size:12px;line-height:1.6;color:#a9bed0}
+#liveStats,#trainMessage{font-size:12px;text-align:center}
+#academy #advance{width:100%;padding:14px;margin:14px 0 8px}
+#academy button:where(:not(.dialogButton,.dialogClose)):disabled{cursor:default;opacity:.55}
+
+@media(max-width:360px){.academyBody{padding:10px}.trainRow,.trainRow>:first-child{font-size:12px}.levelHead strong{font-size:15px}#trainOpen{padding:12px 8px;gap:5px}#levelLine{font-size:12px}.roster button .rosterLevel{font-size:10px}}
+#modesHome{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#modesHome button{min-height:58px}
+:where(#modesHome) button{--hue:#91e5f5;color:#acc1d4;cursor:pointer;background-color:#0c1c2c;border:1px solid #395169;border-radius:8px;font:bold clamp(12px,3vw,16px) system-ui;letter-spacing:.04em}
+#modesHome button:nth-child(2){--hue:#ffb785}
+#modesHome button:last-child{--hue:#ebadff}
+
+#modesHome small{display:block;font:11px system-ui;letter-spacing:0;margin-top:3px}
+#modeInfo{color:#d7e2ef;font-size:13px;margin:10px 0 15px}
+.card .sealCount{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;font:600 11px/1.4 system-ui;padding:4px 8px 4px 1px;border-radius:8px;background:#081421d9;color:#fff0c9}
+.card .sealCount img{position:static;width:36px;height:38px;object-fit:contain;z-index:auto}
+.card.locked .launch{background:#354254;color:#dde5ed;gap:0}
+.card.locked .launch:after{content:none}
+.card .hp{letter-spacing:0;text-shadow:0 1px 3px #000}
+@media(max-width:400px),(min-width:761px) and (max-width:1000px){
+ .card .sealCount{right:5px;top:5px;font-size:10px;padding-right:5px}
+ .card .sealCount img{width:25px;height:31px}
+ .card .bounty{right:7px;bottom:12px;font-size:11px}
+ .card .hp{font-size:11px}
+}
+@media(min-width:761px) and (max-width:1000px){.grid .card{aspect-ratio:auto;min-height:172px}.card .launch{gap:3px;padding:6px 8px}}
+#dropRates{color:#ffe4a6;font:clamp(10px,3vw,13px) system-ui;margin:-7px 0 14px}
+.roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+.roster [data-hero=sui]{--accent:#a4efba}
+.roster button[data-hero=aka]{--accent:#ffac86}
+.portrait{display:block;aspect-ratio:1;width:clamp(58px,11vw,112px);flex:none;background:var(--sheet) var(--face-x) var(--face-y,0%)/772% auto no-repeat;border-radius:8px;margin-top:4px}
+.chidoriFace{--sheet:url(sheet.png);--face-x:14.8%}
+.suiFace{--sheet:url(sui-sheet.jpg);--face-x:15.3%}
+.akaFace{--sheet:url(aka.png);--face-x:11.65%}
+.trainees .portrait{width:45px}
+@media(max-width:760px){
+ .roster{gap:6px}.roster button{flex-direction:column;text-align:center;padding:5px 0 9px;gap:3px}
+ .roster .portrait{width:62px;height:62px;object-fit:contain}
+ .roster b{font-size:17px;margin:0 0 2px}.roster button span{font-size:11px}
+ #academy .trainees button{padding:0 2px;gap:3px;font-size:13px}
+ #academy .trainees .portrait{width:35px}
+ #levelLine{font-size:10px;letter-spacing:0}
+}
+.grid .card{display:flex;width:100%;color:white;font-family:inherit;cursor:pointer;text-align:left;background:#102032}
+#hunt{max-height:94dvh;width:min(94vw,520px)}
+.huntCover{position:relative;isolation:isolate;height:clamp(105px,24dvh,200px);display:flex;align-items:end;padding:18px}
+.huntCover img,.huntCover:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.huntCover:before{content:"";background:linear-gradient(transparent,#102134),linear-gradient(90deg,#081626a3,transparent);z-index:-1}
+.huntCover small{color:#ffdf98;letter-spacing:.22em}
+.huntCover h3{font-size:26px;margin:5px 0 0}
+#closeHunt{position:absolute;right:12px;top:12px}
+.huntBody{padding:0 clamp(12px,4vw,20px) 18px}
+.huntLine{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin:10px 0 14px;gap:4px;flex-wrap:wrap}
+#hunter,#rewardPanel b{color:#ffe09a}
+#rewardPanel{background:#09182a;border-radius:9px;margin-top:15px;padding:5px 12px}
+#hunt #dropRates,#hunt #modeInfo{line-height:1.65;font-size:12px;margin:9px 0}
+#confirmHunt{margin-top:15px;justify-content:center;height:49px}
+#confirmHunt .launch{margin:0;background:none;font-size:15px;letter-spacing:.07em}
+#confirmHunt[aria-disabled=true]{pointer-events:none}
+#confirmHunt[aria-disabled=true] .launch{color:#aac0d4}
+#confirmHunt[aria-disabled=true] .launch:after{content:none}
+
+/* Locked choices remain selectable so the player can inspect prerequisites. */
+#modesHome .locked small{color:#f1c68e}
+#modesHome .locked:not([aria-pressed=true]){border-style:dashed;color:#9dafbe}
+#huntRecord{border:1px solid #779eb64d;background:#132c40;border-radius:10px;margin-top:12px;padding:12px}
+#huntRecord .huntLine{margin:0;letter-spacing:.045em}
+#recordLabel{font-size:12px;color:#bed5e3;font-weight:700}
+#killCount{color:#ffe2a9;font-variant-numeric:tabular-nums}
+#unlockHint{margin:7px 0 0;font-size:13px;line-height:1.6;color:#f2d5a3}
+#huntHistory dd{text-align:right}
+#huntHistory small{display:block;color:#b1cddd}
+#huntHistory,#bossStats{margin-top:9px;padding-top:9px}
+#huntHistory summary,#bossStats summary{padding:3px 0}
+#trainTrait{margin-top:12px;padding-top:12px}
+#trainTrait small{display:inline-block;background:#4b3923;color:#ffdd95;font-size:12px;padding:3px 7px;border-radius:4px;margin-right:9px}
+#trainTrait b{font:600 16px serif}
+#trainTrait p{margin:7px 0 0;color:#dce6ec;font:13px/1.65 system-ui}
+#traitAward{--inset:clamp(16px,5vw,32px);width:min(94vw,540px);text-align:center;border:1px solid #f2ca76;background:radial-gradient(ellipse at 50% 18%,#79552c 0,#243544 35%,#091625 77%);box-shadow:0 0 48px #ffbb5540,inset 0 0 0 5px #081827,inset 0 0 0 6px #dec08d6b;padding-top:24px}
+#traitAward::backdrop{background:#010918da;backdrop-filter:blur(6px)}
+#traitAward[open]{animation:unlockArrival .48s ease-out both}
+.awardArt{position:relative;display:grid;place-items:center;margin:6px auto 16px}
+.awardArt:before{content:"";position:absolute;width:min(90%,350px);height:150%;background:repeating-conic-gradient(from 2deg,#ffe2988c 0deg,transparent 3deg 12deg);mask-image:radial-gradient(#000,transparent 70%)}
+#traitPortrait{position:relative;width:clamp(84px,16dvh,134px);border:3px solid #ffe4a0;border-radius:50%;box-shadow:0 0 0 5px #644526,0 0 0 6px #ffd17f,0 0 35px #ffbd53}
+#traitHero{font:600 16px system-ui;letter-spacing:.06em;color:#fff2d4}
+#traitHeadline{margin:12px 0 0;font:900 clamp(32px,9vw,56px)/1.25 serif;color:#ffe094;text-shadow:0 2px 1px #774110,0 0 24px #ffb53eaa;letter-spacing:.05em}
+#traitTitle{display:flex;align-items:center;justify-content:center;gap:14px;color:white;font:700 clamp(26px,7vw,36px)/1.6 serif;letter-spacing:.08em}
+#traitTitle:before,#traitTitle:after{content:"";height:1px;flex:1;background:linear-gradient(to right,transparent,#e8be73)}
+#traitTitle:after{transform:rotate(180deg)}
+#traitEffect{margin:10px auto 20px;max-width:26em;font:15px/1.75 system-ui;text-align:left;color:#e2edf7}
+#traitConfirm{width:min(80%,240px);font-size:16px}
+@keyframes unlockArrival{0%{opacity:0;transform:scale(.8)}60%{opacity:1;transform:scale(1.025)}100%{transform:scale(1)}}
+@media(max-height:520px) and (min-width:560px){
+ #traitAward[open]{display:grid;width:min(95vw,700px);grid-template-columns:30% 1fr;column-gap:16px;align-items:center;padding:18px}
+ .awardArt{grid-area:1/1/4/2;width:100%;align-self:end}
+ #traitHero{grid-area:4/1;align-self:start;font-size:13px}
+ #traitHeadline{margin:0;font-size:34px}#traitTitle{font-size:25px}
+ #traitEffect{margin:4px auto 10px;font-size:14px;line-height:1.5}
+ #traitConfirm{justify-self:center}
+}
+@media(prefers-reduced-motion:reduce){#traitAward[open]{animation:none}}
+#traitConfirm:disabled{pointer-events:none}

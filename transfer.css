@@ -1,0 +1,11 @@
+
+#transfer{width:min(94vw,510px);max-height:90dvh;--inset:16px;text-align:left;font:15px/1.65 system-ui}
+#transfer p{font-size:14px;color:#cbdae6;margin:12px 0}
+#transfer .passActions{display:flex;flex-wrap:wrap;gap:8px}
+#transfer .passActions button{flex:1 1 125px}
+#transfer textarea{box-sizing:border-box;display:block;background:#06111e;color:white;border:1px solid #688498;width:100%;height:110px;padding:10px;border-radius:8px;resize:vertical;margin:14px 0;font:16px/1.4 monospace;overflow-wrap:anywhere}
+#transfer :is(#passApply,#passCheck,#passCopy){width:100%;}
+#transfer #passMsg{color:#ffe0a5}
+#transfer #passInfo{white-space:pre-line;color:white}
+#passPreview{border-top:1px solid #819cb94a;margin-top:12px}
+#transfer [hidden]{display:none}

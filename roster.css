@@ -1,0 +1,69 @@
+header{flex-wrap:wrap;gap:12px}
+header section.purse{margin:0 0 0 auto;flex-wrap:wrap}
+.roster{display:flex;position:relative;align-items:flex-start;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-color:#56748a transparent;scrollbar-width:thin;padding:1px 0 7px;gap:12px}
+.heroColumn{flex:0 0 clamp(235px,calc((100% - 24px)/3),340px);scroll-snap-align:center;min-width:0}
+.heroColumn button[data-hero]{width:100%;height:119px;gap:9px}
+.heroColumn .portrait{width:38%;max-width:108px}
+.heroColumn button.locked{border-style:dashed;color:#9faebf}
+.locked .portrait{filter:saturate(.25);opacity:.62}
+.locked .rosterLevel{color:#ffda98}
+.heroColumn #trainOpen{margin:5px 0 0;padding:9px;justify-content:center;font-size:14px;border-radius:7px}
+.teamActions{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:8px}
+.teamActions #forgeButton,#summonOpen{margin:0;font-size:15px;padding:12px;gap:9px;cursor:pointer}
+#summonOpen{display:flex;align-items:center;border-radius:10px;border:1px solid #bf93de91;background:linear-gradient(105deg,#51365e,#202442);color:#ffe2ac;font-weight:bold}
+#summonOpen img{width:30px;height:30px}
+#summonOpen small{margin-left:auto;color:#f2d8ff}
+.summonBody{padding:0 20px 20px;background:radial-gradient(ellipse at 50% 22%,#705176 0%,#282344 35%,#0b1929 74%)}
+.shrine{height:clamp(130px,30dvh,235px);position:relative;display:grid;place-items:center;isolation:isolate}
+.halo{position:absolute;height:81%;aspect-ratio:1;border:1px solid #ffdc9e;border-radius:50%;box-shadow:0 0 38px #e1a1ff77,inset 0 0 34px #ffd69469;z-index:-1;animation:spinSeal 28s linear infinite}
+.halo:before,.halo:after{content:"";position:absolute;inset:13%;border:1px solid #ffdf9d9c;transform:rotate(45deg)}
+.halo:after{transform:none}
+#gem,#arrival{height:74%;width:auto;max-width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 16px #ffc66066)}
+#arrival[hidden]{display:none}
+.reveal #arrival{animation:appear .84s ease-out both}
+.reveal .halo{animation:shine 1s ease-out both}
+#outcome{font:bold 22px serif;letter-spacing:.08em;color:#ffe4ab;text-shadow:0 0 18px #ffb55d80}
+.pirateFace{--sheet:url(pirate.png);--face-x:13.5%}
+#odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:20px}
+#odds>div{display:grid;grid-template-columns:auto 1fr;align-items:center;background:#061222a8;border:1px solid #e9bd813f;border-radius:9px;padding:6px}
+#odds i{grid-row:1/3;width:clamp(42px,13vw,72px)}
+#odds b{font:bold 19px serif;align-self:end}
+#odds small{color:#ffd691;align-self:start;margin-top:5px}
+.summonBody p,#stoneCount{color:#c3cadd;font:13px/1.5 system-ui}
+#drawHero{width:100%;margin-bottom:9px}
+@keyframes spinSeal{to{transform:rotate(360deg)}}
+@keyframes appear{from{opacity:0;transform:scale(.28);filter:brightness(5)}60%{transform:scale(1.13);filter:brightness(1.7)}}
+@keyframes shine{from{transform:scale(.3) rotate(-90deg);background:#fff}to{transform:scale(1.12);box-shadow:0 0 55px #ffdd8999}}
+@media(max-width:760px){
+ header section.purse{justify-content:flex-end;gap:5px}
+ .purse .wallet{padding:4px 9px 4px 5px;gap:4px}
+ .purse .wallet img{width:23px;height:23px}
+ .roster{gap:9px}
+ .heroColumn{flex-basis:clamp(145px,41vw,210px)}
+ .heroColumn button[data-hero]{height:148px;gap:4px}
+ .heroColumn .portrait{height:78px;width:78px}
+ .teamActions{grid-template-columns:1fr 1fr;gap:8px}
+ .teamActions #forgeButton,#summonOpen{padding:10px 4px;justify-content:center;gap:2px 5px;flex-wrap:wrap;font-size:14px}
+ #gearInfo,#summonOpen small{margin:0;width:100%;text-align:center;font-size:11px}
+ #summonOpen img{width:24px;height:24px}
+}
+@media(prefers-reduced-motion:reduce){.shrine *{animation:none!important}}
+/* The roman label remains visible when level and ownership text are updated. */
+.roster .heroRoman,#odds .heroRoman{display:block;font:600 11px/1.2 system-ui;letter-spacing:.14em;color:#a6c4d5;margin-bottom:2px}
+.roster button[data-hero] b{font-size:clamp(18px,2.15vw,23px);line-height:1.15;margin-bottom:3px}
+.roster button[data-hero=pirate] b{font-size:clamp(15px,1.7vw,20px)}
+.roster button[data-hero] .rosterLevel{display:block;line-height:1.2;margin-top:3px}
+#odds b{font-size:16px;min-width:0;overflow-wrap:anywhere}
+#odds .heroRoman{font-size:10px;letter-spacing:.07em}
+@media(max-width:760px){
+ .heroColumn button[data-hero]{height:168px}
+ .heroColumn .portrait{height:70px;width:70px}
+ .roster button[data-hero] b{font-size:17px}
+ .roster button[data-hero=pirate] b{font-size:16px}
+}
+.roster button[data-hero=kasumi]{--accent:#ff96c0}
+.kasumiFace{--sheet:url(kasumi.png?v=84);--face-x:11.25%}
+.roster button[data-hero=kasumi]{--accent:#ff96c0}
+
+.roster button[data-hero=higan]{--accent:#fa6571}
+.higanFace{--sheet:url(higan.png);--face-x:10.1%;--face-y:3.2%}
