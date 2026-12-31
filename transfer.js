@@ -1,4 +1,4 @@
-;(()=>{
+const Transfer=(()=>{
  const el=id=>document.getElementById(id),dialog=el('transfer'),input=el('passCode'),msg=el('passMsg')
  const backup='mononoke.backup',encoder=new TextEncoder()
  // Preserve old envelope decoders and keys when introducing a new format.
@@ -20,6 +20,7 @@
   if(!Number.isInteger(data.schema)||data.schema<1)throw Error()
   return Forge.normalize(data)
  }
+ if(!dialog)return {encode}
  let pending,rev=0
  function reset(){
   rev++;pending=null;msg.textContent=''

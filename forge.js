@@ -303,7 +303,7 @@ const Forge=(()=>{
     lines.push('討伐タイム：'+fightTime(fight))
     if(!fight.hurt)lines.push('ノーダメージ討伐達成！')
    }
-   lines.push('','#もののけ討伐隊','https://chidori-ken.workspace-867577.chatgpt.site/')
+   lines.push('','#もののけ討伐隊','https://yusei-oni.github.io/mononoke-game/')
    share.href='https://x.com/intent/tweet?text='+encodeURIComponent(lines.join('\n'))
    share.hidden=false
   }
