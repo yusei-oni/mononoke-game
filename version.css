@@ -1,5 +1,5 @@
 body::after{
- content:"Ver. 1.8.0";position:fixed;z-index:9999;
+ content:"Ver. 1.9.7";position:fixed;z-index:9999;
  bottom:max(4px,env(safe-area-inset-bottom));left:max(7px,env(safe-area-inset-left));
  color:#d5e1efce;background:#061326a8;border-radius:4px;padding:2px 6px;
  font:600 10px/1.25 system-ui;letter-spacing:.06em;pointer-events:none;user-select:none

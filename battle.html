@@ -92,7 +92,8 @@ footer{bottom:calc(5px + env(safe-area-inset-bottom))}footer a{padding:7px 10px}
 </style>
 <link rel="preload" href="mon.webp" as="image"><link rel="stylesheet" href="dojo.css"><link rel="stylesheet" href="forge.css">
 <script src=sound.js></script>
-<script>const isHigan=new URLSearchParams(location.search).get('hero')==='higan'
+<script>const isKongo=new URLSearchParams(location.search).get('hero')==='kongo'
+const isHigan=new URLSearchParams(location.search).get('hero')==='higan'
 const isKasumi=new URLSearchParams(location.search).get('hero')==='kasumi'
 if(new URLSearchParams(location.search).has('studio'))location.replace('./')
 const isPirate=new URLSearchParams(location.search).get('hero')==='pirate'
@@ -119,7 +120,7 @@ const inDojo=!new URLSearchParams(location.search).has('studio');document.docume
 <div id=healthPanel><div id=vitals><div><strong id="heroName">凛</strong><span id=lifeN>100 / 100</span><div class="hpTrack"><i id="lifeTrail" class="hpTrail" aria-hidden="true"></i><i id=life></i></div></div><div><strong id=foename>大鬼・朱嶽</strong><span id="bossDifficulty">NORMAL</span><div class="hpTrack"><i id="enemyTrail" class="hpTrail" aria-hidden="true"></i><i id=enemyLife></i></div></div></div>
 <div id="traitBuff" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 12 12 23 2 12Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="healMark" d="M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5Z"/><path class="powerMark" d="m12 5 5 9-4-2v6h-2v-6l-4 2Z" fill="currentColor"/><path class="speedMark" d="M8 8l4 4-4 4m5-8 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path class="critMark" d="m12 4 2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="currentColor"/></svg><span id="traitValue"></span></div>
 <div id=stat><span id=hits>0</span> HIT <span id=damage></span></div></div>
-<div id=tell></div><div id=notice></div>
+<div id=battleMessages><div id=tell></div><div id=notice></div></div>
 <div id=over hidden><div><h1 id=verdict></h1><section id="fightReport" aria-label="今回の戦績"></section><div id=loot></div><div class="resultActions"><button id=retry>再戦</button><a href="./">ホームに戻る</a></div></div></div>
 
 <div id=stick aria-label="移動"><div id=knob></div></div>
@@ -132,6 +133,15 @@ const inDojo=!new URLSearchParams(location.search).has('studio');document.docume
 </main>
 <script>
 if(inDojo)window.battleAudio.bind()
+if(isKongo){
+ document.title='もののけ討伐隊 ｜ 金剛'
+ document.querySelector('#tech svg').nextSibling.nodeValue='大穿破'
+ document.querySelector('#evade svg').nextSibling.nodeValue='防御'
+ document.querySelector('#evade path').setAttribute('d','M16 1L29 5Q29 19 16 25Q3 19 3 5ZM16 5L7 8Q8 16 16 21Z')
+ document.querySelector('#pips').append(document.createElement('i'),document.createElement('i'))
+ document.querySelector('#help span').textContent='長押しで五連撃　・　防御長押しで構え、寸前でジャストガード'
+ document.querySelector('#help span:last-child').textContent='WASD 移動　 J 五連撃　 Shift 長押しで防御　 E 金剛大穿破'
+}
 if(isHigan){
  document.title='もののけ討伐隊 ｜ 彼岸'
  document.querySelector('#tech svg').nextSibling.nodeValue='巨大鎌'
@@ -170,4 +180,4 @@ if(isSui){
  document.querySelector('#tech svg').nextSibling.nodeValue='風巻'
 }
 </script>
-<script src=three.min.js></script><script src=software.js></script><script src=motion.js></script><script src=aka.js></script><script src=aka-fire.js></script><script src=pirate.js></script><script src=blade-fx.js></script><script src=aka-battle.js></script><script src=ninja.js></script><script src=ninja-motion.js></script><script src=ninja-battle.js></script><script src=katana.js></script><script src=higan.js></script><script src=higan-battle.js></script><script src=kagerou.js></script><script src=mirror-hall.js></script><script src=view.js></script><script src=forest.js></script><script src=oni.js></script><script src=dragon.js></script><script src=train.js></script><script src=levels.js></script><script src=forge.js></script><script src=medusa.js></script><script src=wolf.js></script><script src=dojo.js></script><script src=player.js></script></html>
+<script src=three.min.js></script><script src=software.js></script><script src=motion.js></script><script src=aka.js></script><script src=aka-fire.js></script><script src=pirate.js></script><script src=blade-fx.js></script><script src=aka-battle.js></script><script src=ninja.js></script><script src=ninja-motion.js></script><script src=ninja-battle.js></script><script src=katana.js></script><script src=higan.js></script><script src=higan-battle.js></script><script src=kagerou.js></script><script src=mirror-hall.js></script><script src=kongo.js></script><script src=kongo-battle.js></script><script src=view.js></script><script src=forest.js></script><script src=oni.js></script><script src=dragon.js></script><script src=train.js></script><script src=levels.js></script><script src=forge.js></script><script src=medusa.js></script><script src=wolf.js></script><script src=dojo.js></script><script src=player.js></script></html>

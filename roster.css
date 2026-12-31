@@ -67,3 +67,6 @@ header section.purse{margin:0 0 0 auto;flex-wrap:wrap}
 
 .roster button[data-hero=higan]{--accent:#fa6571}
 .higanFace{--sheet:url(higan.png);--face-x:10.1%;--face-y:3.2%}
+.roster button[data-hero=kongo]{--accent:#f4bf59}
+.kongoFace{--sheet:url(kongo.png);--face-size:1100%;--face-x:11.8%;--face-y:3.8%}
+.roster button[data-hero] b,#odds b,#outcome{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif CJK JP","Noto Serif JP",serif}

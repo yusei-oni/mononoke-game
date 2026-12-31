@@ -45,6 +45,7 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <button data-hero="pirate"><i class="portrait pirateFace" aria-hidden="true"></i><span><small class="heroRoman">Walter</small><b>ヴァルター</b>カトラス・銃</span></button>
 <button data-hero="kasumi"><i class="portrait kasumiFace" aria-hidden="true"></i><span><small class="heroRoman">Kasumi</small><b>霞</b>五連撃・瞬身斬</span></button>
 <button data-hero="higan"><i class="portrait higanFace" aria-hidden="true"></i><span><small class="heroRoman">Higan</small><b>彼岸</b>大鎌・浮遊移動</span></button>
+<button data-hero="kongo"><i class="portrait kongoFace" aria-hidden="true"></i><span><small class="heroRoman">Kongo</small><b>金剛</b>大盾・槍</span></button>
 </div>
 <div class="teamActions">
 <button id="forgeButton"><svg viewBox="0 0 32 32"><path d="M4 28L19 13M12 9L21 2L30 11L23 19ZM4 23L9 28"/></svg>装備作成<span id="gearInfo"></span></button>
@@ -112,11 +113,18 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <div class="smithInner"><div id="bonus"></div><div id="worn" class="gearSlots" role="group" aria-label="装備部位"></div>
 <div id="tabs" class="dialogTabs" role="group" aria-label="装備の種類"></div><details class="stockBox dialogSection"><summary>所持素材を確認</summary><div id="stock" class="lootRow"></div></details>
 <p class="ranks">初回作成時に素材と古銭を消費します。付け替えは無料です。<br>素材の最高ランクが装備ランクになります。異なるボス3体のR3素材を使う装備はR4です。</p>
-<div class="filters"><select id="gearFilter" aria-label="装備の絞り込み"><option value="all">全装備</option><option value="ready">作成可能</option><option value="owned">作成済み</option><option value="mixed">複合素材</option></select>
+<div class="filters"><select id="gearFilter" aria-label="装備の絞り込み"><option value="all">全装備</option><option value="ready">作成可能</option><option value="owned">作成済み</option><option value="missing">未所持</option></select>
 <select id="rankFilter" aria-label="ランク"><option value="0">全ランク</option><option value="1">R1</option><option value="2">R2</option><option value="3">R3</option><option value="4">R4</option></select><span id="planCount"></span></div>
 <div id="plans"></div>
 <p class="saveNote">所持金・金の小石・素材・装備はこのブラウザに保存されます</p></div>
 <div id="feedback" role="status"></div>
+</dialog>
+
+<dialog id="smithDetail" class="gameDialog" aria-labelledby="smithDetailTitle">
+<div class="dialogHeader"><h2 id="smithDetailTitle" class="dialogTitle"></h2><button type="button" class="dialogClose" id="closeSmithDetail" aria-label="閉じる"></button></div>
+<div id="smithDetailArt"></div>
+<p id="smithDetailInfo"></p>
+<button type="button" class="dialogButton primary" id="materialHunt" hidden>討伐先を開く</button>
 </dialog>
 
 <section class="hunts"><h2>討伐するボスを選択</h2></section>
@@ -178,6 +186,20 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <dialog id="updateHistory" class="gameDialog" aria-labelledby="updatesTitle">
 <div class="dialogHeader"><h2 class="dialogTitle" id="updatesTitle">アップデート履歴</h2><button class="dialogClose" type="button" id="updatesClose" aria-label="更新履歴を閉じる"></button></div>
 <ol class="releases dialogScroll" id="releaseList" tabindex="0" aria-label="バージョンごとの変更点">
+<li><h3 class="releaseName">Ver.1.9.7 <small>新装備と彼岸・金剛の強化</small></h3><ul>
+<li>冥沙や影朧の素材で作れる装備と、白夜・冥沙・影朧の希少素材を使う三妖装備など、計9点を追加しました。一部の装備名と必要素材も調整しました。</li>
+<li>鍛冶屋で未所持の装備を絞り込めます。装備の絵を押すと拡大でき、必要素材を押すと入手先を確認して討伐に進めます。</li>
+<li>彼岸は浮遊移動で炎床と毒床のダメージを受けなくなりました。</li>
+<li>金剛はジャストガードでも衝撃波で反撃します。極・ジャストガードでは威力が2倍、半径が1.5倍になります。</li>
+<li>キャラ詳細に戦い方を追加し、解放前の固有特性を薄く表示しました。会心確率と会心倍率の表記を％に統一しました。</li>
+</ul></li>
+<li><h3 class="releaseName major">Ver.1.9.0 <small>大盾と槍の使い手・金剛が参戦</small></h3><ul>
+<li class="major">ガチャに「金剛」が登場。槍と大盾の五連撃を繰り出し、スキル「金剛大穿破」で光槍を放とう。</li>
+<li class="major">防御を長押しすると正面からのダメージを90%軽減。ジャストガードでダメージを無効化し、極・ジャストガードなら衝撃波で反撃します。Lv.30で固有特性「難攻不落」が解放され、防御力がそのまま攻撃力に加わります。</li>
+<li>金剛とヴァルターは、スキルを放つ前に防御やパリィで中断するとすぐに再使用できます。発射後に防御しても弾は消えません。</li>
+<li>影朧の分身が本体と左右反転した姿で鏡から現れます。奪われた影は前方に攻撃するので、予告を見て背後に回り込もう。金剛なら通常攻撃4発で鏡を割れます。</li>
+<li>影朧の御札の絵柄を更新し、ボスの技名とジャスト回避などの通知が重ならないようにしました。</li>
+</ul></li>
 <li><h3 class="releaseName major">Ver.1.8.0 <small>鏡妖・影朧が八鏡殿に出現</small></h3><ul>
 <li class="major">新ボス「鏡妖・影朧」が登場。鏡で跳ね返る光線をかわし、分身が現れる前に鏡を割ってダウンを狙おう。</li>
 <li class="major">影朧のHPが半分になると「鏡界反転」が発動。「陰陽転換」は反転前は白、反転後は黒が安全です。月蝕では月光の中へ入り、日蝕では光から逃げましょう。</li>
@@ -195,7 +217,7 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <li><h3 class="releaseName major">Ver.1.6.0 <small>剣士の固有特性と討伐難易度の調整</small></h3><ul>
 <li class="major">剣士5人に「固有特性」を追加しました。各剣士がLv.30で解放し、すでにLv.30以上の剣士はすぐに使えます。</li>
 <li class="major">凛はジャスト回避で攻撃力が上がり、翠は風巻の命中で移動速度が上がります。紅金は残りHPが少ないほど攻撃力が上がります。</li>
-<li class="major">ヴァルターはパリィ後の反撃が2発とも確定会心になり、霞は背後から攻撃すると会心率が上がります。</li>
+<li class="major">ヴァルターはパリィ後の反撃が2発とも確定会心になり、霞は背後から攻撃すると会心確率が上がります。</li>
 <li>育成とキャラ詳細で特性の効果を確認できます。Lv.30到達時に専用の演出と効果音でお知らせし、戦闘中は発動中の効果をHPバーの下に表示します。</li>
 <li>紅金の基礎HPを全レベルで25％増やしました。</li>
 <li>NORMALは大鬼から蛇姫まで順に手ごわくなるよう調整し、推奨レベルを表示しました。HARDとVERY HARDは全ボスのHPを15％増やしました。</li>

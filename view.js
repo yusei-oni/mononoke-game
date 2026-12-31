@@ -5,6 +5,7 @@ let model
 async function load(){
  await dojoReady
  if(new URLSearchParams(location.search).get('boss')==='kagerou')await prepareHall(T,r)
+ if(typeof isKongo!=='undefined'&&isKongo)return loadKongo()
  if(typeof isHigan!=='undefined'&&isHigan)return loadHigan()
  if(isKasumi)return loadKasumi()
  if(isAka||isPirate)return loadAka()

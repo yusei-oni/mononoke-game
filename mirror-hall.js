@@ -263,13 +263,7 @@ function mirrorHall(T,scene,model,g,renderer){
  const updateGlass=renderer.isWebGLRenderer?portals():null
  const shadow=mesh(world,new T.SphereGeometry(1,12,5),ink,0,.035,0)
  shadow.scale.y=.009
- const copies=[],tint=mat(0x7862aa,true),dark=mat(0x180d31),veil=mat(0xb4bef2)
- function replica(original,material){
-  const o=original.clone()
-  o.traverse(c=>{if(c.isMesh)c.material=material})
-  world.add(o)
-  return o
- }
+ const dark=mat(0x180d31),veil=mat(0xb4bef2)
  // One reduced rig supplies all mirror occupants and released doubles.
  // Build outside the scene so the template itself is never drawn.
  const doubles=buildKagerou(T,{scene:new T.Group(),renderer},...hallAssets,true)
@@ -288,23 +282,44 @@ function mirrorHall(T,scene,model,g,renderer){
   })
   root.name='Mirror occupant'
   world.add(root)
-  return {root,pose(p,target,t){
-   root.visible=!!p&&p.panel.visible&&p.pane.visible&&(!p.room||p.room.visible)
+  // Reverse local left/right, independently of the wall's bearing.
+  root.scale.set(-.00135,.00135,.00135)
+  return {root,key:null,pose(actor,t){
+   const inside=actor.wall!=null
+   const p=panels[inside?actor.wall:actor.entry]
+   root.name=inside?'Mirror occupant':'Released double'
+   root.visible=!inside||p.panel.visible&&p.pane.visible&&(!p.room||p.room.visible)
    if(!root.visible)return
+   const progress=inside?easeRise((g.until-t)/g.ritualDuration):1
+   const age=t-actor.emerged
+   const exit=inside?0:p?Math.min(1,Math.max(0,age/.45)):1
+   const k=t-actor.attack,slash=k>=0&&k<1.6?sin(Math.max(0,k-.55)*11):0
+   doubles.pose('idle',t,(.38+.26*progress)*(1-exit),{strike:Math.abs(slash)*.48})
    for(const [o,src] of joints){
     o.position.copy(src.position);o.quaternion.copy(src.quaternion);o.scale.copy(src.scale)
    }
+   // Let the leading hand and cloth cross the surface before the centre.
+   const depth=inside?(p.mask?20-10*progress:9.1):0
+   const clip=inside&&p.mask?(depth>11?p.mask:(p.openMask??=p.mask.slice(0,4))):null
    for(const [src,m] of materials){
-    m.clippingPlanes=p.mask||null
-    m.color.copy(src.color)
-    if(m.emissive)m.emissive.set(target?0x211434:0x20140b)
+    m.clippingPlanes=clip
+    m.color.copy(doubleColors.get(src)?.color??src.color)
+    if(m.emissive)m.emissive.set(!inside&&actor.flash>t?0x992222:0x211434)
    }
-   const progress=easeRise((g.until-t)/g.ritualDuration)
-   // The reflected room centre is 20 units out. Its pane is 10 units out.
-   const depth=p.mask?20-10*progress:9.1
-   root.position.set(p.n*depth,.15+.09*sin(t*4+p.a),p.m*depth)
-   root.rotation.set(.04*sin(t*4),p.a+PI+.12*sin(t*2+p.a),0,'YXZ')
-   root.scale.setScalar(.00135*(p.mask?1:.48+.52*progress))
+   const a=p?.a??0
+   const y=(.15+.09*sin(t*4+a))*(1-exit)+(.05+.05*sin(5*t))*exit
+   const facing=a+PI+.12*sin(t*2+a)
+   const diff=inside?0:actor.angle-facing
+   const yaw=facing+exit*Math.atan2(sin(diff),cos(diff))
+   const scale=inside&&!p.mask ? .48+.52*progress : 1
+   root.scale.set(-.00135*scale,.00135*scale,.00135*scale)
+   root.position.set(inside?p.n*depth:actor.x,y,inside?p.m*depth:actor.z)
+   // The software renderer simulates depth in front of an opaque mirror.
+   if(!inside&&p&&!p.mask&&age<.28){
+    const d=9.1-.28*Math.sin(Math.max(0,age)*PI/.56)
+    root.position.set(p.n*d,y,p.m*d)
+   }
+   root.rotation.set(.04*sin(t*4)*(1-exit)+.13*Math.abs(slash),yaw+slash,0,'YXZ')
   }}
  }
  const easeRise=f=>Math.max(0,Math.min(1,1-f))
@@ -395,11 +410,6 @@ function mirrorHall(T,scene,model,g,renderer){
    material.color.set(inv?(material.name==='Kagerou hair'?0xffffff:c===0x24212c?0xf6edee:c===0xf4eade?0x22172d:c===0xd6a350?0xff3355:c):c)
    material.emissive.set(final&&Math.abs(fall.time-1.32)<.09?0x96bdff:e.flash>t?0x992222:inv&&c===0xd6a350?0x99102a:0)
   }
-  if(g.targets.length){
-   doubles.pose('idle',t,.38+.26*easeRise((g.until-t)/g.ritualDuration))
-   for(const [m,src] of doubleColors)if(src)m.color.copy(src.color)
-  }
-  const images=[]
   for(const [i,p] of panels.entries()){
    const {n,m,pane,frame,panel}=p
    panel.visible=(camera.position.x+x)*n+(camera.position.z+z)*m<9.94
@@ -410,7 +420,6 @@ function mirrorHall(T,scene,model,g,renderer){
    frame.color.set(target||gate||g.repair?0xffda54:inv?0xe34068:0xbe9857)
    pane.material.color.set(flash?0xffffff:target?0xae5184:gate?0x994460:inv?0x612142:0x423c70)
    if(updateGlass)pane.material.opacity=flash ? .85 : (target||gate ? .28 : .19)
-   if(target)images.push({p,target})
   }
   updateGlass?.(camera,x,z)
   const portal=!final&&!pass&&crossing&&panels[crossing.wall]
@@ -427,36 +436,35 @@ function mirrorHall(T,scene,model,g,renderer){
    }
   }
   for(const [part,m,clipped] of gateParts)part.material=portal?clipped:m
-  ghosts.forEach((actor,i)=>{
-   const image=images[i]
-   actor.pose(!final&&image?.p,image?.target,t)
-  })
-  for(const o of copies)o.visible=false
+  // Keep each body and its materials when a target becomes an active enemy.
+  const actors=final?[]:g.targets.concat(g.adds.filter(p=>!p.stolen))
+  for(const ghost of ghosts){
+   ghost.root.visible=false
+   if(!actors.some(p=>(p.originPane??p)===ghost.key))ghost.key=null
+  }
+  for(const actor of actors){
+   const key=actor.originPane??actor
+   const ghost=ghosts.find(o=>o.key===key)??ghosts.find(o=>!o.key)
+   if(!ghost)continue
+   ghost.key=key
+   ghost.pose(actor,t)
+  }
   if(thief)thief.visible=false
-  let j=0
-  if(!final)for(const p of g.adds){
-   let o
-   if(p.stolen){
-    if(!thief){
-     thief=group(world)
-     const body=group(thief)
-     body.scale.copy(model.scale)
-     playShade=model.userData.shade?.(body)
-     if(!playShade)playShade=liveShade(body)
-    }
-    const elapsed=t-(p.attack??-10)
-    playShade?.(elapsed<p.duration,elapsed<p.duration?Math.max(0,elapsed-p.wind):t%1.2)
-    thief.traverse(o=>{if(o.isMesh)o.material=dark})
-    o=thief
-   }else{
-    o=copies[j]??=replica(doubles.root,tint);j++
-    o.name='Released double'
-    o.scale.setScalar(.00135)
+  const stolen=!final&&g.adds.find(p=>p.stolen)
+  if(stolen){
+   if(!thief){
+    thief=group(world)
+    const body=group(thief)
+    body.scale.copy(model.scale)
+    playShade=model.userData.shade?.(body)
+    if(!playShade)playShade=liveShade(body)
    }
-   o.visible=true
-   const k=Math.max(0,t-(p.attack??-2)),slash=k<1.6?Math.sin(Math.max(0,k-.55)*11):0
-   o.position.set(p.x,.05+.05*sin(5*t),p.z)
-   o.rotation.set(p.stolen?0:.13*Math.abs(slash),p.angle+(p.stolen?0:slash),0)
+   const elapsed=t-(stolen.attack??-10)
+   playShade?.(elapsed<stolen.duration,elapsed<stolen.duration?Math.max(0,elapsed-stolen.wind):t%1.2)
+   thief.traverse(o=>{if(o.isMesh)o.material=dark})
+   thief.visible=true
+   thief.position.set(stolen.x,.05+.05*sin(5*t),stolen.z)
+   thief.rotation.set(0,stolen.angle,0)
   }
   if(g.eclipse>t){
    const a=g.moonAngle+(t-g.eclipse+7)*.43

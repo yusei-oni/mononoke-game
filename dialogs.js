@@ -19,13 +19,15 @@ const GameUI=(()=>{
  function select(buttons,value,key){
   buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String((key?button.dataset[key]:i)===value)))
  }
- const baseStats=[['power','攻撃力'],['defense','防御力'],['hp','HP'],['speed','移動速度',' m/s'],['crit','クリティカル確率','%'],['mult','クリティカル倍率','倍']]
+ const baseStats=[['power','攻撃力'],['defense','防御力'],['hp','HP'],['speed','移動速度',' m/s'],['crit','会心確率','%'],['mult','会心倍率','%']]
+ // Battle math stores a multiplier (1.5), while probability already uses percent.
+ const statValue=(key,value)=>key==='mult'?Number((value*100).toFixed(10)):value
  function statList(values){
   const fields=values.ct==null?baseStats:[...baseStats,['ct','スキルCT','秒']]
-  return fields.map(([key,label,unit=''])=>'<div><dt>'+label+'</dt><dd>'+values[key].toLocaleString('ja-JP',{maximumFractionDigits:6})+unit+'</dd></div>').join('')
+  return fields.map(([key,label,unit=''])=>'<div><dt>'+label+'</dt><dd>'+statValue(key,values[key]).toLocaleString('ja-JP',{maximumFractionDigits:6})+unit+'</dd></div>').join('')
  }
  function recordList(r,wins){
-  const rows=[['総与ダメージ',r.damage,''],['ノーダメージ討伐',r.untouched],['ジャスト回避成功',r.just]]
+  const rows=[['総与ダメージ',r.damage,''],['ノーダメージ討伐',r.untouched],['ジャスト回避・ガード成功',r.just]]
   if(wins!==undefined)rows.unshift(['討伐数',wins])
   let html=rows.map(([label,n,unit='回'])=>'<div><dt>'+label+'</dt><dd>'+Forge.quantity(n,unit)+'</dd></div>').join('')
   if(wins===undefined){
@@ -39,7 +41,7 @@ const GameUI=(()=>{
   if(!Levels.traits[hero])return ''
   const [name,effect]=Levels.traits[hero],required=Levels.traitLevel
   const state=level>=required?'Lv.'+required+' 解放済み':'Lv.'+required+'で解放'
-  return '<div class="traitInfo"><small>固有特性</small><b class="sectionTitle">'+name+'</b><span class="traitState">'+state+'</span><p>'+effect+'</p></div>'
+  return '<div class="traitInfo'+(level<required?' locked':'')+'"><small>固有特性</small><b class="sectionTitle">'+name+'</b><span class="traitState">'+state+'</span><p>'+effect+'</p></div>'
  }
- return {traitInfo,bind,select,baseStats,statList,recordList}
+ return {traitInfo,bind,select,baseStats,statValue,statList,recordList}
 })()

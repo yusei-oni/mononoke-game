@@ -54,7 +54,17 @@
 }
 .gearArt{box-sizing:border-box;flex:none;aspect-ratio:1;background:#061222 center/contain no-repeat;border-radius:12%;border:1px solid var(--ink);box-shadow:inset 0 0 0 2px #071522,inset 0 0 0 3px color-mix(in srgb,var(--ink) 32%,transparent),inset 0 0 16px #528bb348}
 #smithMoney{font:600 clamp(11px,3vw,14px) system-ui;color:#ffe2a0;margin-left:auto}
-.recipe>.gearArt{width:clamp(50px,15vw,76px);flex:none}
+#plans button.zoomGear{position:relative;width:clamp(50px,15vw,76px);min-width:0;flex:none;align-self:center;padding:0;background:none;cursor:zoom-in}
+.zoomGear .gearArt{width:100%}
+#plans button.materialLink{display:inline-flex;align-items:center;align-self:center;padding:0;min-width:0;max-width:100%;background:none;border:0;border-radius:0;font:inherit;text-align:left}
+#plans .materialLink span{white-space:normal;flex-wrap:wrap}
+#smithDetail{--inset:16px;width:min(92vw,390px);text-align:center}
+#smithDetailArt .gearArt{width:min(100%,320px,54dvh);margin:auto}
+#smithDetailArt .lootArt:not(.gearArt){width:min(100px,28dvh);margin:auto}
+#smithDetailInfo{color:#b9e3e1;line-height:1.7;margin:12px 0 0}
+#smithDetailInfo b{display:block;color:#ffdc9d;font-size:17px}
+#materialHunt{margin-top:14px;width:100%}
+#materialHunt[hidden]{display:none}
 .recipe>div{flex:1;min-width:0}
 .recipe{gap:10px}
 @media(max-width:400px){.recipe{gap:6px}.recipe strong{font-size:15px}.recipe small{margin-right:4px;padding:2px 3px}.req{font-size:11px;line-height:1.6}.req span{white-space:nowrap;display:inline-block}#plans button{min-width:66px;font-size:12px}.effect{font-size:12px}}
@@ -109,7 +119,7 @@ section.purse{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;marg
 #bonus{line-height:1.7}
 @media(max-width:480px){
 .smithInner{padding:0 10px}.recipe{display:grid;grid-template-columns:72px 1fr;gap:5px 10px}
-.recipe>div{grid-column:2;grid-row:1/3}.recipe>.gearArt{margin:auto;width:60px}
+.recipe>div{grid-column:2;grid-row:1/3}#plans button.zoomGear{margin:auto;width:60px}
 #plans button{padding:10px 2px;align-self:start}.recipe strong{display:block;margin-top:3px}
 }
 

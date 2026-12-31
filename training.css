@@ -48,7 +48,7 @@
 .roster{grid-template-columns:repeat(3,minmax(0,1fr))}
 .roster [data-hero=sui]{--accent:#a4efba}
 .roster button[data-hero=aka]{--accent:#ffac86}
-.portrait{display:block;aspect-ratio:1;width:clamp(58px,11vw,112px);flex:none;background:var(--sheet) var(--face-x) var(--face-y,0%)/772% auto no-repeat;border-radius:8px;margin-top:4px}
+.portrait{display:block;aspect-ratio:1;width:clamp(58px,11vw,112px);flex:none;background:var(--sheet) var(--face-x) var(--face-y,0%)/var(--face-size,772%) auto no-repeat;border-radius:8px;margin-top:4px}
 .chidoriFace{--sheet:url(sheet.png);--face-x:14.8%}
 .suiFace{--sheet:url(sui-sheet.jpg);--face-x:15.3%}
 .akaFace{--sheet:url(aka.png);--face-x:11.65%}

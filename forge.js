@@ -51,9 +51,18 @@ const Forge=(()=>{
   ['白狼の外套',1,{9:4},{defense:18,speed:.22}],
   ['白夜の牙飾り',2,{9:6,10:3,11:2},{crit:10,mult:0.33}],
   ['氷炎剣・双極',0,{4:6,5:4,10:6,11:4},{atk:145,mult:0.58,crit:6}],
-  ['蛇紋の衣',1,{12:6},{defense:25,speed:.24}],
-  ['蛇牙の双刃',0,{12:9,13:5},{atk:75,crit:9}],
-  ['冥沙の魔眼',2,{11:2,13:7,14:4},{crit:12,mult:0.44,ct:1}]
+  ['雪紋の衣',1,{9:3,12:3},{defense:25,speed:.24}],
+  ['鏡牙の双刃',0,{12:4,13:3,15:5,16:2},{atk:75,crit:9}],
+  ['冥沙の魔眼',2,{11:2,13:7,14:4},{crit:12,mult:0.44,ct:1}],
+  ['蛇行剣・翠毒',0,{12:8,13:6,14:3},{atk:110,crit:14}],
+  ['蛇姫の鱗鎧',1,{12:8,13:4},{hp:560,defense:52}],
+  ['金蛇の腕輪',2,{12:5,13:3},{crit:7,speed:.38}],
+  ['鏡片槍',0,{15:5},{atk:32,speed:.18}],
+  ['影渡りの羽織',1,{15:6,16:4},{defense:32,speed:.62,ct:1}],
+  ['月蝕の手鏡',2,{15:8,16:5,17:3},{mult:.55,ct:2}],
+  ['三妖剣・凍月',0,{10:8,11:5,13:8,14:5,17:5},{atk:175,crit:14,ct:1}],
+  ['三妖鎧・白銀',1,{9:10,11:5,12:10,14:5,17:5},{hp:1900,defense:140,ct:1}],
+  ['三妖の星印',2,{11:5,14:5,15:10,16:6,17:5},{atk:85,crit:9,mult:.65}]
  ].map(([name,slot,recipe,effects],id)=>{
   const cost=Object.entries(recipe).map(([item,n])=>[Number(item),n])
   const rank=cost.filter(([item])=>item%3===2).length===3?4:Math.max(...cost.map(([item])=>item%3+1))
@@ -64,12 +73,13 @@ const Forge=(()=>{
  const ready=(g,p)=>!p.owned.includes(g.id)&&affordable(g.id,p)
  const fmt=(k,v)=>({
   atk:'攻撃力 +'+v,defense:'防御力 +'+v,hp:'HP +'+v,
-  crit:'クリ率 +'+v+'pt',mult:'クリ倍率 +'+v+'倍',
+  crit:'会心確率 +'+v+'%',mult:'会心倍率 +'+v+'%',
   speed:'移動速度 +'+v+' m/s',ct:'CT −'+v+'秒'
  })[k]
- const effects=values=>Object.entries(values).filter(([,v])=>v).map(([k,v])=>fmt(k,v)).join('　')
+ const effects=values=>Object.entries(values).filter(([,v])=>v).map(([k,v])=>fmt(k,GameUI.statValue(k,v))).join('　')
  const heroName=h=>Levels.names[h]
- const characters=['chidori','sui','aka','pirate','kasumi','higan']
+ const summonable=['chidori','sui','aka','pirate','kasumi','higan','kongo']
+ const characters=summonable
  // Item weights are conditional on the item branch, independent of ownership.
  const itemPrizes=[
   {kind:'coins',name:'古銭',count:500,art:'mon.webp',weight:35},
@@ -78,7 +88,7 @@ const Forge=(()=>{
   {kind:'pebbles',name:'金の小石',count:5,art:'pebble.webp',weight:5}
  ]
  function summonOdds(p=read()){
-  const pool=characters.filter(id=>!p.heroes.includes(id)),heroRate=pool.length?.5:0
+  const pool=summonable.filter(id=>!p.heroes.includes(id)),heroRate=pool.length?.5:0
   return {pool,heroRate,itemRate:1-heroRate}
  }
  function recruit(random=Math.random){
@@ -201,7 +211,7 @@ const Forge=(()=>{
  const iceIcon=i=>'<i class="lootArt" aria-hidden="true" style="background:center/contain no-repeat url(ice'+i+'.webp);border-radius:12%"></i>'
  const jewel=i=>iceIcon(i).replace("url(ice","url(snake")
  const icon=i=>i>=15?iceIcon(i-15).replace("url(ice","url(mirror"):i>=12?jewel(i-12):i>=9?iceIcon(i-9):'<i class="lootArt" aria-hidden="true" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*50+'%"></i>'
- const artFile=i=>i>=31?'snake'+(i-28):i>=27?'ice'+(i-24):'gear/'+i
+ const artFile=i=>i>=31&&i<=33?'snake'+(i-28):i>=27&&i<=30?'ice'+(i-24):'gear/'+i
  const equipment=i=>'<i class="lootArt gearArt rank'+gear[i].rank+'" aria-hidden="true" style="background-image:url('+artFile(i)+'.webp)"></i>'
  // Use the equipped IDs, never a preview candidate. The smith's "all" tab selects none.
  function slotButtons(equipped,selected){
@@ -251,7 +261,7 @@ const Forge=(()=>{
   box.innerHTML='<h2>今回の戦績</h2><p>'+bosses[b]+'　'+['NORMAL','HARD','VERY HARD'][m]+(won&&!fight.hurt?'　ノーダメージ討伐':'')+'</p><dl>'+
    row(won?'討伐タイム':'戦闘時間',(Math.max(1,Math.round(fight.seconds*1000))/1000).toFixed(3)+'秒',updates?.fast)+
    row('一撃の最大ダメージ',quantity(fight.peak),updates?.peak)+
-   row('総与ダメージ',quantity(fight.damage))+row('ジャスト回避',quantity(fight.just,'回'))+'</dl>'
+   row('総与ダメージ',quantity(fight.damage))+row(fight.guard?'ジャストガード':'ジャスト回避',quantity(fight.just,'回'))+'</dl>'
  }
  function defeat(b,h,m,fight){
   let updates
@@ -345,21 +355,39 @@ const Forge=(()=>{
    $('worn').innerHTML=slotButtons(equipped,tab)
    $('tabs').innerHTML=labels.map((n,b)=>'<button class="dialogChoice" data-tab="'+b+'" aria-pressed="'+(tab===b)+'">'+n+'</button>').join('')
    $('stock').innerHTML=items.map((_,i)=>i).map(i=>'<div class="lootTile rank'+(i%3+1)+'">'+icon(i)+'<span class="lootGrade">R'+(i%3+1)+'</span><strong>'+items[i]+'</strong><em>'+held(p.bag[i])+'</em><small>'+['NORMAL〜','HARD〜','VERY HARD'][i%3]+'</small></div>').join('')
-   const shown=gear.filter(g=>(tab===3||g.slot===tab)&&(!rank||g.rank===rank)&&(filter==='all'||filter==='ready'&&ready(g,p)||filter==='owned'&&p.owned.includes(g.id)||filter==='mixed'&&new Set(g.cost.map(([id])=>Math.floor(id/3))).size>1)).sort((a,b)=>a.rank-b.rank||a.slot-b.slot)
+   const shown=gear.filter(g=>(tab===3||g.slot===tab)&&(!rank||g.rank===rank)&&(filter==='all'||filter==='ready'&&ready(g,p)||filter==='owned'&&p.owned.includes(g.id)||filter==='missing'&&!p.owned.includes(g.id))).sort((a,b)=>a.rank-b.rank||a.slot-b.slot)
    $('gearFilter').value=filter;$('rankFilter').value=rank
    $('planCount').textContent=shown.length+'件'
    $('plans').innerHTML=shown.map(({id:i,name,slot,effects:bonus,rank})=>{
     const owned=p.owned.includes(i),on=equipped[slot]===i,ok=affordable(i,p)
     const paid=p.coins>=gear[i].fee
     const req=requirement(p.coins,gear[i].fee,'<img width="20" height="20" src="mon.webp" alt="古銭">',amount)+
-     cost(i).map(([id,n])=>requirement(p.bag[id],n,icon(id)+'<small class="rank'+(id%3+1)+'">R'+(id%3+1)+'</small>'+items[id]+' ')).join('')
-    return '<div id="plan'+i+'" class="recipe rank'+rank+'">'+equipment(i)+'<div><small>R'+rank+'　'+slots[slot]+'</small><strong>'+name+'</strong><div class="effect">'+effects(bonus)+'</div><div class="req">'+(on?'装備中':owned?'作成済み':req)+'</div></div><button class="dialogButton primary" data-use="'+i+'" '+(!owned&&!ok?'disabled':'')+'>'+(on?'外す':owned?'装備する':ok?'作成・装備':!paid?'古銭不足':'素材不足')+'</button></div>'
+     cost(i).map(([id,n])=>'<button type="button" class="materialLink" data-material="'+id+'" aria-haspopup="dialog">'+
+      requirement(p.bag[id],n,icon(id)+'<small class="rank'+(id%3+1)+'">R'+(id%3+1)+'</small>'+items[id]+' ')+'</button>').join('')
+    return '<div id="plan'+i+'" class="recipe rank'+rank+'"><button type="button" class="zoomGear" data-zoom="'+i+'" aria-haspopup="dialog" aria-label="'+name+'を拡大">'+equipment(i)+'</button><div><small>R'+rank+'　'+slots[slot]+'</small><strong>'+name+'</strong><div class="effect">'+effects(bonus)+'</div><div class="req">'+(on?'装備中':owned?'作成済み':req)+'</div></div><button class="dialogButton primary" data-use="'+i+'" '+(!owned&&!ok?'disabled':'')+'>'+(on?'外す':owned?'装備する':ok?'作成・装備':!paid?'古銭不足':'素材不足')+'</button></div>'
    }).join('')||'<p class="saveNote">該当する装備がありません</p>'
    $('feedback').textContent=message||'作成済みの装備は全キャラで共有できます'
   }
   $('gearFilter').onchange=e=>{filter=e.target.value;draw()}
   $('rankFilter').onchange=e=>{rank=Number(e.target.value);draw()}
   const showSmith=GameUI.bind(dialog,$('closeSmith'))
+  const detail=$('smithDetail'),jump=$('materialHunt')
+  const showDetail=GameUI.bind(detail,$('closeSmithDetail'))
+  function inspect(id,material){
+   const g=material?null:gear[id]
+   $('smithDetailTitle').textContent=material?items[id]:g.name
+   $('smithDetailArt').innerHTML=material?icon(id):equipment(id)
+   jump.hidden=!material
+   jump.onclick=null
+   if(material){
+    const boss=Math.floor(id/3),mode=id%3
+    $('smithDetailInfo').innerHTML='<b>'+bosses[boss]+'</b>R'+(mode+1)+'　'+Levels.modes[mode]+(mode<2?' 以上':'')+'で入手'
+    jump.onclick=()=>{detail.close();GameUI.openHunt(boss,mode)}
+   }else{
+    $('smithDetailInfo').innerHTML='<b>R'+g.rank+'　'+slots[g.slot]+'</b>'+effects(g.effects)
+   }
+   showDetail()
+  }
   function focusSlot(slot){
    $('worn').children?.[slot]?.focus({preventScroll:true})
    const id=read()[hero()][slot]
@@ -375,7 +403,9 @@ const Forge=(()=>{
   dialog.onclick=e=>{
    const button=e.target.closest('button')
    if(!button)return
-   const {tab:b,use:i,slot}=button.dataset
+   const {tab:b,use:i,slot,zoom,material}=button.dataset
+   if(zoom!=null)return inspect(+zoom,false)
+   if(material!=null)return inspect(+material,true)
    if(b!=null){tab=+b;draw();$('tabs').children?.[tab]?.focus({preventScroll:true})}
    if(slot!=null)open(+slot)
    if(i!=null){
@@ -389,5 +419,5 @@ const Forge=(()=>{
    open();url.searchParams.delete('forge');url.searchParams.delete('hero');history.replaceState(null,'',url)
   }else draw()
  }
- return {baseCT,bosses,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
+ return {baseCT,bosses,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,summonable,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
 })()

@@ -49,11 +49,13 @@
 #hud #stat{font-size:12px}
 #hud #hits{font-size:23px}
 #damage{font-size:11px}
-#tell,#notice{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:.12em;text-align:center}
-#tell{top:calc(var(--top) + 141px);font-weight:600;color:#fff9d7;background:#12334bbb;padding:6px 13px;border-radius:24px}
+/* Reserve the tell row even when empty. A wrapped attack name pushes the notice down. */
+#battleMessages{--start:calc(var(--top) + 141px);--notice-row:31vh;position:absolute;top:var(--start);left:var(--edge);right:var(--edge);display:grid;grid-template-rows:minmax(max(0px,calc(var(--notice-row) - var(--start))),max-content) auto;justify-items:center;align-items:start;row-gap:10px;letter-spacing:.12em;text-align:center}
+#tell,#notice{max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
+#tell{grid-row:1;font-weight:600;color:#fff9d7;background:#12334bbb;padding:6px 13px;border-radius:24px}
 #tell:empty{display:none}
 #tell.danger{background:#932834ed}
-#notice{top:26%;color:#baffff;text-shadow:0 0 6px #042548,0 2px 3px #224760;font:bold clamp(17px,4vw,25px) serif;transition:opacity .1s}
+#notice{grid-row:2;color:#baffff;text-shadow:0 0 6px #042548,0 2px 3px #224760;font:bold clamp(17px,4vw,25px) serif;transition:opacity .1s}
 #act #tech.cool{background:conic-gradient(#478eb9 var(--ready),#1e2d42 0)}
 #tech.cool svg{visibility:hidden}
 #ct{position:absolute;top:18%;color:white;font:bold 1.18em sans-serif;font-variant-numeric:tabular-nums}
@@ -61,7 +63,7 @@
 #over:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;z-index:4;pointer-events:auto;text-align:center;background:#0d203990}
 #verdict{font: bold 44px serif;letter-spacing:.3em;text-indent:.3em;color:#ffedbd}
 #over button{font-weight:bold;color:#17324a;background:#e1faff;padding:14px 34px}
-@media(max-height:550px){#healthPanel{top:50px}#vitals>div{width:24%;padding:4px 8px}#tell{top:10px}#notice{top:20%}}
+@media(max-height:550px){#healthPanel{top:50px}#vitals>div{width:24%;padding:4px 8px}#battleMessages{--start:10px;--notice-row:26vh}}
 @media(max-width:500px){#help{font-size:10px}}
 #sfx{width:41px;padding:0;font:bold 12px sans-serif}#sfx[aria-pressed=false]{opacity:.66}@media(max-width:355px){#title svg{display:none}#links{gap:3px}}
 @media(max-width:370px){#vitals>div{padding:6px 4px;font-size:11px}#vitals :is(#lifeN,#bossDifficulty){font-size:10px}}

@@ -1,6 +1,6 @@
 let dojo
 const dojoReady=typeof Levels==='undefined'?null:Levels.ready.then(()=>{if(inDojo){
- const requested=typeof isHigan!=='undefined'&&isHigan?'higan':typeof isKasumi!=='undefined'&&isKasumi?'kasumi':isPirate?'pirate':isAka?'aka':isSui?'sui':'chidori'
+ const requested=typeof isKongo!=='undefined'&&isKongo?'kongo':typeof isHigan!=='undefined'&&isHigan?'higan':typeof isKasumi!=='undefined'&&isKasumi?'kasumi':isPirate?'pirate':isAka?'aka':isSui?'sui':'chidori'
  if(!Forge.read().heroes.includes(requested)){location.replace('./');return}
  dojo=createDuel()
 }})
@@ -80,16 +80,17 @@ const arenaSpec=stageCatalog[bossId],bossIndex=arenaSpec.index
 const mirror=bossId==='kagerou',train=bossId==='train',wolf=bossId==='wolf',medusa=bossId==='medusa',dragon=bossId==='dragon'
 const ranged=typeof isSui!=='undefined'&&isSui,waves=[]
 const heavyHero=typeof isAka!=='undefined'&&isAka
+const kongo=typeof isKongo!=='undefined'&&isKongo
 const higan=typeof isHigan!=='undefined'&&isHigan
 const kasumi=typeof isKasumi!=='undefined'&&isKasumi
 const pirate=isPirate
 let riposte=false
 // A released tap still authorizes one follow-up. Allow a late tap during recovery.
 let nextHit=false,resumeStage=0,resumeUntil=0
-const cuts=higan?higanTiming.cuts:kasumi?[.21,.43,.65,.87,1.13]:pirate?[.44,1.055,1.76,2.14]:heavyHero?[.872,1.696,2.91]:[14/60,40/60,70/60]
-const chainEnd=higan?higanTiming.chain:kasumi?[.32,.54,.76,.99]:pirate?[.59,1.26,1.96]:heavyHero?[1.22,2.1]:[29/60,54/60]
-const skillHits=higan?[higanTiming.skills[0].hit]:heavyHero?[.688,.856,1.016,1.175,1.345,1.53,1.73]:[.416,.766,1.09,1.56,2.02]
-const hero=higan?'higan':kasumi?'kasumi':pirate?'pirate':heavyHero?'aka':ranged?'sui':'chidori'
+const cuts=kongo?kongoHits:higan?higanTiming.cuts:kasumi?[.21,.43,.65,.87,1.13]:pirate?[.44,1.055,1.76,2.14]:heavyHero?[.872,1.696,2.91]:[14/60,40/60,70/60]
+const chainEnd=kongo?kongoEdges.slice(1,-1):higan?higanTiming.chain:kasumi?[.32,.54,.76,.99]:pirate?[.59,1.26,1.96]:heavyHero?[1.22,2.1]:[29/60,54/60]
+const skillHits=kongo?[kongoTempo.impact]:higan?[higanTiming.skills[0].hit]:heavyHero?[.688,.856,1.016,1.175,1.345,1.53,1.73]:[.416,.766,1.09,1.56,2.02]
+const hero=kongo?'kongo':higan?'higan':kasumi?'kasumi':pirate?'pirate':heavyHero?'aka':ranged?'sui':'chidori'
 const balanced=typeof Levels!=='undefined'
 const mode=balanced?Math.max(0,['normal','hard','very-hard'].indexOf(new URLSearchParams(window.location.search).get('mode'))):0
 const modeName=['NORMAL','HARD','VERY HARD'][mode]
@@ -99,7 +100,7 @@ const boss=balanced?Levels.get(bossId,mode+1):{hp:train||dragon?960:780,speed:tr
 const loadout=balanced?Levels.combat(hero):typeof Forge==='undefined'?{hp:100,atk:0,ct:15}:Forge.stats(hero)
 const maxHP=medusa?Math.floor(boss.hp/2):boss.hp
 const queenHP=boss.hp-maxHP
-const newFight=()=>({damage:0,peak:0,just:0,hurt:false,seconds:0})
+const newFight=()=>({guard:kongo,damage:0,peak:0,just:0,hurt:false,seconds:0})
 let fight=newFight()
 let wound=null
 if(balanced){
@@ -169,7 +170,7 @@ function windTrait(){
  traitUntil=clock+5
 }
 function runSpeed(){
- return (loadout.speed??5.04)*(hero==='sui'&&clock<traitUntil?1+traitBonus/100:1)
+ return (loadout.speed??5.04)*(hero==='kongo'&&guardState.held?.3:1)*(hero==='sui'&&clock<traitUntil?1+traitBonus/100:1)
 }
 function behindBoss(target=enemy){
  const a=train?0:target.angle
@@ -177,6 +178,7 @@ function behindBoss(target=enemy){
 }
 function attackStats(source,target=enemy){
  if(!hasTrait)return loadout
+ if(hero==='kongo')return {...loadout,power:loadout.power+loadout.defense}
  if(heavyHero)return {...loadout,power:loadout.power*(2-hp/loadout.hp)}
  if(hero==='chidori'&&clock<traitUntil)return {...loadout,power:loadout.power*(1+traitBonus/100)}
  if(pirate&&source==='riposte')return {...loadout,crit:100}
@@ -187,9 +189,10 @@ function displayTrait(){
  if(!hasTrait)return
  const badge=$('traitBuff')
  let label=''
- if(higan&&clock<traitUntil)label='魂喰い　HP＋'+traitBonus
+ if(hero==='kongo')label='難攻不落　攻撃＋'+loadout.defense
+ else if(higan&&clock<traitUntil)label='魂喰い　HP＋'+traitBonus
  else if(heavyHero&&hp<loadout.hp)label='攻撃＋'+Math.round(100*(1-hp/loadout.hp))+'%'
- else if(kasumi&&behindBoss()&&!enemy.hidden)label='会心＋40%'
+ else if(kasumi&&behindBoss()&&!enemy.hidden)label='会心確率＋40%'
  else if(pirate&&(riposte||waves.some(w=>w.riposte)))label='確定会心'
  else if(clock<traitUntil){
   label=(ranged?'速度＋'+traitBonus+'% ×'+traitBonus/5:'攻撃＋'+traitBonus+'%')+' '+Math.ceil(traitUntil-clock)+'秒'
@@ -300,12 +303,13 @@ class EnemyAttackJudge {
  doorContact(at=clock){if(pirate||!this.invulnerable(at))return false;this.origin=this.position(at);return true}
  // A different pulse crossing the player mid-dodge must not consume the
  // pending dodge. A miss at the current position can still be a JUST.
- resolve({at=clock,hit=danger(...this.position(at)),power=1,contains,started=-Infinity}={}){
+ resolve({at=clock,hit=danger(...this.position(at)),power=1,source=enemy,contains,started=-Infinity}={}){
   const elapsed=at-this.inputAt
   const candidate=this.origin&&this.inWindow(elapsed)
   if(candidate&&(started>this.inputAt||contains&&!contains(...this.origin)))return null
   if(!hit&&!candidate)return null
   this.cancel()
+  if(typeof isKongo!=='undefined'&&isKongo)return guardImpact(at,power,source)
   if(kasumi&&shadow.cross&&time<1.26)return 'immune'
   if(pirate){
    if(clip===1&&!riposte&&this.inWindow(elapsed)){
@@ -324,6 +328,23 @@ class EnemyAttackJudge {
  }
 }
 const attacks=new EnemyAttackJudge()
+// Floor hazards retry until contact. Eclipse pulses advance even in safety.
+// A guardable effect may supply its direction via guardSource (x,z).
+const periodicEffects={
+ fire:{label:'残り火',floor:true,power:.25,interval:1,delay:1,
+  immune:()=>slow>0||(!pirate&&attacks.invulnerable())},
+ poison:{label:'毒',floor:true,power:.21,interval:.7,
+  immune:()=>clock<sn.safe||clock-attacks.inputAt<=.35||(kasumi&&shadow.cross)},
+ moon:{label:'月蝕',power:.27,interval:.61,delay:1.5,pulse:true},
+ sun:{label:'日蝕',power:.27,interval:.61,delay:1.5,pulse:true}
+}
+function periodicDamage(effect,next,exposed){
+ if(clock<next||effect.floor&&higan)return next
+ if(effect.immune?.()||!exposed())return effect.pulse?clock+effect.interval:next
+ if(effect.guardSource&&kongo)guardImpact(clock,effect.power,effect.guardSource())
+ else hurt(effect.power,effect.label)
+ return clock+effect.interval
+}
 // Movement and teleportation share the stage projection. A rear position
 // is valid only when the field admits the entire player centre.
 function fieldPoint(u,v){
@@ -466,6 +487,96 @@ function updateHigan(old){
  const step=Math.min(time,end)-old
  return Math.min(step*8,Math.max(0,gap-1.84)*step/(end-old))
 }
+// Guard timing is measured at actual contact; never grant dodge i-frames.
+const guardState={held:false,start:-Infinity,contact:-Infinity,kind:'guard',spent:false,moving:false}
+const lanceRelease=kongo?kongoTempo.release:0
+let lancePoint=null,shockRadius=0,shockAt=-Infinity,guardFlashAt=-Infinity
+function releaseGuard(){
+ guardState.held=false
+ if(request==='evade')request=''
+}
+function guardButton(on){
+ if(!on){releaseGuard();return}
+ if(guardState.held||result||!admitted||mirror&&mirrorState.flip>clock||
+    wolf&&clock<thaw||medusa&&(clock<sn.stone||sn.transition))return
+ Object.assign(guardState,{held:true,start:clock,spent:false,moving:false,kind:'guard',contact:-Infinity})
+ request='evade'
+}
+function guardImpact(at,power,source){
+ const [u,v]=attacks.position(at)
+ const forward=(source.x-u)*Math.sin(facing)+(source.z-v)*Math.cos(facing)>=-1e-6
+ const age=at-guardState.start
+ if(!guardState.held||age< -1e-6||!forward){
+  hurt(power*(forward&&clip===9?.8:1),'被弾')
+  return 'damage'
+ }
+ const just=!guardState.spent&&attacks.inWindow(age)
+ const perfect=just&&age<=PERFECT+1e-6
+ guardState.spent=true
+ guardState.contact=clock;guardState.kind=perfect?'perfect':just?'just':'guard'
+ if(!just){
+  hurt(power*.1,'防御')
+  sound('slam',.44,1.24)
+  return 'damage'
+ }
+ guardFlashAt=clock
+ fight.just++
+ glint=0;gold=perfect;slow=perfect?.32:.18
+ sound('just',1,perfect?1.22:1)
+ notice(perfect?'極・ジャストガード':'ジャストガード')
+ sound('slam',perfect?.85:.65,perfect?.8:1)
+ shockAt=clock
+ shockRadius=kongoCounter.radius*(perfect?kongoCounter.perfectScale:1)
+ impact(kongoCounter.power*(perfect?2:1),shockRadius,true,.055,'shock')
+ return 'just'
+}
+function kongoTravel(old){
+ const p=aimTarget(),a=p.x-x,b=p.z-z,d=Math.hypot(a,b)
+ if(clip===8){
+  if(old<lanceRelease&&d>.01&&d<=12)heading=Math.atan2(a,b)
+  if(old<lanceRelease&&time>=lanceRelease){
+   const range=clamp(d,1.35,10)
+   lancePoint={start:clock-(time-lanceRelease),ox:x,oz:z,heading,range,hit:false,
+    x:x+range*Math.sin(heading),z:z+range*Math.cos(heading)}
+   sound('swish',.95,.62)
+  }
+  if(old<.36&&time>=.36)sound('slam',.74,.68)
+  if(old<.92&&time>=.92)sound('bloom',.72,.9)
+  return 0
+ }
+ const end=cuts[stageNo-1]
+ if(old>=end||!lock||d>TARGET+.55)return 0
+ heading=Math.atan2(a,b)
+ const step=Math.min(time,end)-old
+ return Math.min(step*(stageNo===5?10:7),Math.max(0,d-(stageNo===3?1.48:1.9))*step/(end-old))
+}
+// The fired lance owns its target and timeline, even during a guard or counter.
+function updateLance(){
+ const p=lancePoint
+ if(!p)return
+ const age=clock-p.start
+ if(!p.hit&&age>=skillHits[0]-lanceRelease-1e-8){
+  p.hit=true
+  sound('slam',.95,.74)
+  impact(215,3.22,true,.14,'lance',p)
+ }
+ if(age>=skillHits[0]-lanceRelease+1)lancePoint=null
+}
+function drawKongoState(){
+ const g=guardState,since=clock-g.contact
+ akaActor.guardFlashAge=clock-guardFlashAt
+ akaActor.guardAge=clock-g.start
+ akaActor.counterAge=clock-shockAt
+ akaActor.counterRadius=shockRadius
+ akaActor.guard=null
+ if(g.held){
+  const age=Math.max(0,clock-g.start)
+  akaActor.guard=since<.41?{id:g.kind,t:.84+since}:g.moving&&age>kongoTempo.plant?
+    {id:'braceWalk',t:(age-kongoTempo.plant)*kongoTempo.walk}:{id:'guard',t:Math.min(age,.65)}
+ }
+ const p=lancePoint
+ akaActor.lance=p?{t:lanceRelease+clock-p.start,dx:p.ox-x,dz:p.oz-z,yaw:p.heading,range:p.range}:null
+}
 // Hall coordinates are relative to its centre. Walls face outward at multiples of 45 degrees.
 const walls=Array.from({length:8},(_,wall)=>{
  const a=wall*pi/4,n=Math.sin(a),m=Math.cos(a)
@@ -514,9 +625,9 @@ function shatter(p){
  mirrorState.shards.push({...p,start:clock})
  sound('fracture',.93,1)
 }
-function strikeMirror(p,value,u=x,v=z){
+function strikeMirror(p,value,u=x,v=z,pause=.04){
  p.hitSide=paneSide(p,u,v)
- p.hp-=value;p.flash=clock+.12;stop=legacyDuration(.04)
+ p.hp-=value;p.flash=clock+.12;stop=legacyDuration(pause)
  if(p.hp>0){sound('glass',.7,1.4);return}
  mirrorState.shards.push({...p,start:clock})
  sound('paneBreak',.88,1)
@@ -561,6 +672,12 @@ function ritual(){
 function inGlass(q,u,v){
  const a=u-q.x,b=v-q.z
  if(q.half)return a*Math.sin(q.angle)+b*Math.cos(q.angle)>=0
+ // Shadow strikes use the same flat ends as the telegraph, including ranged shots.
+ if(q.kind==='影撃'){
+  const [x0,z0,x1,z1]=q.lines[0],dx=x1-x0,dz=z1-z0
+  const along=a*dx+b*dz
+  return along>=0&&along<=dx*dx+dz*dz&&Math.abs(a*dz-b*dx)<=q.r*Math.hypot(dx,dz)
+ }
  if(!q.lines)return Math.hypot(a,b)<=q.r
  return q.lines.some(([x0,z0,x1,z1])=>{
   const dx=x1-x0,dz=z1-z0,t=clamp(((u-x0)*dx+(v-z0)*dz)/(dx*dx+dz*dz||1),0,1)
@@ -622,7 +739,9 @@ function beamStep(q,dt){
  const predicted=attacks.origin?diskContact(q,Math.max(from,attacks.inputAt),clock,...attacks.origin):Infinity
  const at=predicted<Infinity?predicted:hit
  if(at===Infinity)return
- if(attacks.resolve({at,started:q.start,hit:hit<Infinity,power:q.power,contains:()=>predicted<Infinity}))q.struck=true
+ const leg=q.legs.findIndex(l=>at<=q.at+l.end+1e-6)
+ const [sx,sz]=q.lines[leg<0?q.lines.length-1:leg]
+ if(attacks.resolve({at,source:{x:sx,z:sz},started:q.start,hit:hit<Infinity,power:q.power,contains:()=>predicted<Infinity}))q.struck=true
 }
 function glassWarn(kind,delay,power,shape){
  const q={kind,start:clock,at:clock+delay,power,...shape}
@@ -681,7 +800,7 @@ function glassCast(name){
  case '日蝕':
  case '月蝕':
   g.solar=name==='日蝕'?{x,z,r:3.3,moveAt:clock+1.5}:null
-  g.eclipse=clock+7;g.dot=clock+1.5;g.moonAngle=Math.atan2(x,z)
+  g.eclipse=clock+7;g.dot=clock+(g.solar?periodicEffects.sun:periodicEffects.moon).delay;g.moonAngle=Math.atan2(x,z)
   g.next=clock+1.6;break
  }
  g.release=g.events.find(q=>!q.owner&&q.start===clock)?.at??g.release
@@ -698,7 +817,7 @@ function glassContact(q){
   enemy.hidden=false
   if(g.chain-->0)crossing(q.wall)
  }
- const outcome=attacks.resolve({at:q.at,started:q.start,power:q.power,hit:inGlass(q,...attacks.position(q.at)),contains:(u,v)=>inGlass(q,u,v)})
+ const outcome=attacks.resolve({at:q.at,source:q.owner??(q.kind==='渡'?q:enemy),started:q.start,power:q.power,hit:inGlass(q,...attacks.position(q.at)),contains:(u,v)=>inGlass(q,u,v)})
  if(outcome==='damage'){
   if(q.kind==='針')g.bound=clock+1.5
   if(q.kind==='奪'&&!g.adds.some(p=>p.stolen))doubleAt(shadowSpot(),true)
@@ -729,7 +848,7 @@ function glassAI(dt){
  if(g.targets.length&&clock>=g.until){
   for(const p of g.targets){
    doubleAt({x:10*p.n,z:10*p.m})
-   Object.assign(g.adds.at(-1),{emerged:clock,entry:p.wall})
+   Object.assign(g.adds.at(-1),{emerged:clock,entry:p.wall,originPane:p})
   }
   g.targets=[];e.y=0;g.label='';g.next=clock+1.2;sound('umbra',1,.68)
  }
@@ -738,11 +857,12 @@ function glassAI(dt){
   const step=Math.min(1,2.6*Math.min(dt,clock-p.moveAt)/(Math.hypot(dx,dz)||1))
   p.x+=dx*step;p.z+=dz*step
  }
- if(g.eclipse>clock&&clock>=g.dot){
-  const p=moonSpot()
-  const inside=Math.hypot(p.x-x,p.z-z)<=p.r
-  if(g.solar?inside:!inside)hurt(.27,g.solar?'日蝕':'月蝕')
-  g.dot=clock+.61
+ if(g.eclipse>clock){
+  g.dot=periodicDamage(g.solar?periodicEffects.sun:periodicEffects.moon,g.dot,()=>{
+   const p=moonSpot()
+   const inside=Math.hypot(p.x-x,p.z-z)<=p.r
+   return g.solar?inside:!inside
+  })
  }
  if(result)return
  for(const p of g.adds){
@@ -752,15 +872,19 @@ function glassAI(dt){
    continue
   }
   const a=x-p.x,b=z-p.z,d=Math.hypot(a,b)||1
-  p.angle=Math.atan2(a,b)
-  if(d>1.7&&!(p.stolen&&clock-p.attack<p.duration)){p.x+=a/d*dt*boss.speed*.75;p.z+=b/d*dt*boss.speed*.75}
+  const attacking=p.stolen&&clock-p.attack<p.duration
+  if(!attacking)p.angle=Math.atan2(a,b)
+  if(d>1.7&&!attacking){p.x+=a/d*dt*boss.speed*.75;p.z+=b/d*dt*boss.speed*.75}
   if(clock>=p.next&&g.down<=clock&&!g.targets.length){
    p.next=clock+3.3;p.attack=clock
    if(p.stolen){
-    p.wind=.45;p.duration=cuts.at(-1)+.84;p.next=clock+p.duration+1
+    const rate=kongo?kongoTempo.combo:1
+    p.wind=.45;p.duration=cuts.at(-1)/rate+.84;p.next=clock+p.duration+1
     for(let i=0;i<cuts.length;i++){
-     const shot=ranged||pirate&&i>1
-     glassWarn('影撃',p.wind+cuts[i],.32,{owner:p,x:p.x,z:p.z,r:shot?.66:2.42,lines:shot?[[p.x,p.z,p.x+a/d*12,p.z+b/d*12]]:null})
+     // Every hero defaults to a forward strike. Only projectile reach differs.
+     const shot=ranged||pirate&&i>1,reach=shot?12:2.42
+     const endX=p.x+Math.sin(p.angle)*reach,endZ=p.z+Math.cos(p.angle)*reach
+     glassWarn('影撃',p.wind+cuts[i]/rate,.32,{owner:p,x:p.x,z:p.z,r:shot?.66:1.22,lines:[[p.x,p.z,endX,endZ]]})
     }
    }else glassWarn('写',1.23,.4,{owner:p,r:.71,lines:[[p.x,p.z,x,z]]})
   }
@@ -867,7 +991,7 @@ function mirrorFX(){
     const strip=s=>[[a+u*s,b+v*s],[c+u*s,d+v*s],[c-u*s,d-v*s],[a-u*s,b-v*s]].map(([x,z])=>projectFloor(x,z))
     paint([strip(1)],fill,color)
     // The bright fill touches both edges exactly on contact.
-    if(!hit&&q.kind==='渡'){
+    if(!hit&&(q.kind==='渡'||q.kind==='影撃')){
      paint([strip(progress)],'rgba(255,159,65,.42)',q.at-clock<=JUST?'#fffad1':'#ffc574',2)
     }
     paint([strip(hit?.83:.035)],hit?'#fffadc':'#ffcedd')
@@ -1314,9 +1438,7 @@ function serpentAI(dt){
   }
  }
  sn.pools=sn.pools.filter(c=>c.end>clock)
- if(!(clock<sn.safe||clock<sn.poison)&&sn.pools.some(q=>footprint(q,x,z))&&clock-attacks.inputAt>.35&&!(kasumi&&shadow.cross)){
-  hurt(.21,'毒');sn.poison=clock+.7
- }
+ if(sn.pools.length)sn.poison=periodicDamage(periodicEffects.poison,sn.poison??0,()=>sn.pools.some(q=>footprint(q,x,z)))
  if(sn.swap){
   const age=clock-sn.swap,path=sn.exchange
   if(age>=.58&&sn.active===sn.previous){sn.active=(sn.previous+1)%3;sn.turn=0}
@@ -1986,6 +2108,7 @@ function startFinale(){
  const angle=train?0:enemy.angle
  finale={start:performance.now(),t:0,angle,y:enemy.y,pos:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,parts:[],sparks:[]}
  enemy.frozen=0;enemy.phase='fallen';enemy.kind='';enemy.rail=null;enemy.flash=0
+ if(model.userData.kongoEffects)model.userData.kongoEffects.visible=false
  model.visible=false;$('hud').style.display='none'
  if(medusa){
   sn.events=[];sn.label='';sn.motion=null
@@ -2003,7 +2126,9 @@ function restoreFinale(){
  if(!finale)return
  for(const [mesh,scale] of finale.parts)mesh.scale.copy(scale)
  finale.root.visible=true
- finale=null;enemy.fall=null;model.visible=true;$('hud').style.display=''
+ finale=null;enemy.fall=null;model.visible=true;
+ if(model.userData.kongoEffects)model.userData.kongoEffects.visible=true;
+ $('hud').style.display=''
 }
 function finalFrame(){
  const f=finale,old=f.t,t=f.t=Math.min(3.7,(performance.now()-f.start)/1000)
@@ -2237,9 +2362,8 @@ function planSky(e,u,v){
 }
 function burn(){
  embers=embers.filter(c=>clock-c.at<BURN)
- if(clock<nextBurn||(!pirate&&attacks.invulnerable())||slow>0)return
- if(!embers.some(c=>clock-c.at>=1&&Math.hypot(x-c.x,z-c.z)<=BLAST))return
- nextBurn=clock+1;hurt(.25,'残り火')
+ const fire=periodicEffects.fire
+ nextBurn=periodicDamage(fire,nextBurn,()=>embers.some(c=>clock-c.at>=fire.delay&&Math.hypot(x-c.x,z-c.z)<=BLAST))
 }
 const railOrder=['line','stamp','cross','crowd','brake','doors']
 const railName={line:'直線突進！',stamp:'検札スタンプ！',cross:'横一文字！',crowd:'駆け込み乗車はおやめください！',brake:'急ブレーキ！',doors:'ドア閉鎖！'}
@@ -2467,10 +2591,12 @@ function ai(dt){
 }
 const combat=()=>clip===9||clip===8||clip>=1&&clip<=4
 function clear(){
+ if(kongo)releaseGuard()
  nextHit=false;resumeStage=0;counter=false;buffered=false;dx=dz=0;joy=null;holding=false;request='';keys.clear()
  knob.style.transform='';document.querySelectorAll('#act button').forEach(b=>b.classList.remove('down'))
 }
 function reset(){
+ lancePoint=null;shockAt=guardFlashAt=-Infinity
  pending=0;previous=null
  butterflyAt=-Infinity
  higanLayers=0
@@ -2514,6 +2640,8 @@ stick.onpointermove=stickMove
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(joy===e.pointerId){joy=null;dx=dz=0;knob.style.transform=''}}
 function press(id,on){
  $(id).classList.toggle('down',on)
+ if(kongo&&id==='evade'){guardButton(on);return}
+ if(kongo&&guardState.held)return
  if(id==='hit'){
   holding=on
   if(on&&!pirate&&(clip===1||request==='evade'))counter=true
@@ -2604,7 +2732,12 @@ function impact(value,radius,all,hitStop=(all||kasumi)?0:.038,source='',origin=n
   const point=mirror&&p.wall!=null?panePoint(p,ox,oz):p
   const u=point.x-ox,v=point.z-oz,l=Math.hypot(u,v)
   if(l>radius||!all&&(u*Math.sin(heading)+v*Math.cos(heading))<.13*l)continue
-  if(mirror&&p.wall!=null){strikeMirror(p,raw,ox,oz);continue}
+  if(mirror&&p.wall!=null){
+   // Each Kongo basic hit breaks at least one quarter of a pane.
+   if(source==='thrust')strikeMirror(p,Math.max(raw,p.max/4),ox,oz,hitStop)
+   else strikeMirror(p,raw,ox,oz)
+   continue
+  }
   const hit=balanced?Levels.damage(attackStats(source,p),boss,raw/20):{value:Math.round(raw+loadout.atk)}
   if(source==='storm')windTrait()
   value=mirror&&p===enemy&&mirrorState.down>clock?Math.round(hit.value*1.5):hit.value
@@ -2626,6 +2759,7 @@ function impact(value,radius,all,hitStop=(all||kasumi)?0:.038,source='',origin=n
 }
 // The blade arcs follow a fixed bearing after launch. Sweep the full frame's
 // displacement in enemy-relative space, including the conductor's dash.
+const waterRelease=1.56
 function shoot(water=false){
  waves.push({x,z,u:Math.sin(heading),v:Math.cos(heading),d:0,ex:aimTarget().x,ez:aimTarget().z,shot:true,water,riposte:riposte&&!water})
  sound(water?'fire':'slam',water?.78:.64,water?1.32:1.65)
@@ -2776,14 +2910,16 @@ function attackStart(walking,u,v,skill=false){
 function update(dt){
  if(!admitted||result)return
  if(mirror&&mirrorState.flip>clock){
+  if(kongo)releaseGuard()
   clock+=dt;ct=Math.max(0,ct-dt);request='';holding=false;display();return
  }
  if(enemy.phase!=='wait')fight.seconds+=dt
  attacks.track(clock,x,z)
  if(medusa&&(clock<sn.stone||sn.transition)||wolf&&clock<thaw){
+  if(kongo)releaseGuard()
   clock+=dt;ct=Math.max(0,ct-dt);request='';holding=false;ai(dt);attacks.stepAt=Infinity;display();return
  }
- if(!ready){for(let i of (higan?[]:kasumi?[1]:pirate?[]:heavyHero?[1]:[9,11,8,1,5]))if(!cache[i])cache[i]=M.sample(i);switchTo(10,false);ready=true}
+ if(!ready){for(let i of (kongo||higan?[]:kasumi?[1]:pirate?[]:heavyHero?[1]:[9,11,8,1,5]))if(!cache[i])cache[i]=M.sample(i);switchTo(10,false);ready=true}
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
  let u=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),v=dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp')
  const len=Math.hypot(u,v),walking=len>.16
@@ -2792,13 +2928,22 @@ function update(dt){
   u=a*Math.cos(camYaw)+b*Math.sin(camYaw);v=b*Math.cos(camYaw)-a*Math.sin(camYaw)
  }
  if(enemy.phase==='wait'&&(walking||request)){fight.seconds+=dt;enemy.phase='pursue';enemy.timer=train?1.5:.72}
- if(pirate&&riposte&&clip===1&&time>=.25){
+ if(kongo&&guardState.held){
+  if(request==='evade'){
+   if(clip===8&&time<lanceRelease)ct=0
+   heading=facing;stop=0;resumeStage=0;counter=buffered=holding=false
+   switchTo(10)
+   sound('slam',.45,.8)
+  }
+  guardState.moving=walking
+ }else if(pirate&&riposte&&clip===1&&time>=.25){
   switchTo(9);stageNo=3;time=1.26;lock=true
  }else if(pirate&&request==='evade'&&clip!==1&&!riposte){
+  if(clip===8&&time<waterRelease)ct=0
   attacks.input();counter=buffered=false
   heading=Math.atan2(aimTarget().x-x,aimTarget().z-z)
   sound('swish',.54,1.24);switchTo(1);stop=0
- }else if(!pirate&&request==='evade'&&clip!==1&&!(kasumi&&shadow.cross&&time<1.26)){
+ }else if(!kongo&&!pirate&&request==='evade'&&clip!==1&&!(kasumi&&shadow.cross&&time<1.26)){
   // A dodge can interrupt a cut. Judge at input, before the evasion moves the player.
   attacks.input();counter=counter||holding;buffered=false
   if(walking)heading=Math.atan2(u,v)
@@ -2824,8 +2969,8 @@ function update(dt){
  if(stop>1e-9){stop=Math.max(0,stop-dt)}
  else if(combat()){
   actionAge+=dt
-  const old=time,limit=higan?(clip===1?.52:clip===8?higanCast.duration:higanTiming.comboDuration):kasumi&&clip>=8?(clip===9?1.46:shadow.cross?1.58:1.01):pirate?(clip===1?.54:clip===8?2.65:2.94):heavyHero&&clip===9?4.39:heavyHero&&clip===8?2.55:M.clips[clip][2]
-  const rate=higan?1:pirate?(clip===1?1:Mariner.speed):clip===8&&!ranged&&!heavyHero?2:1
+  const old=time,limit=kongo?(clip===8?3.2:kongoEdges.at(-1)):higan?(clip===1?.52:clip===8?higanCast.duration:higanTiming.comboDuration):kasumi&&clip>=8?(clip===9?1.46:shadow.cross?1.58:1.01):pirate?(clip===1?.54:clip===8?2.65:2.94):heavyHero&&clip===9?4.39:heavyHero&&clip===8?2.55:M.clips[clip][2]
+  const rate=kongo&&clip===9?kongoTempo.combo:higan?1:pirate?(clip===1?1:Mariner.speed):clip===8&&!ranged&&!heavyHero&&!kongo?2:1
   let next=Math.min(kasumi?kasumiTime(time,dt):time+dt*rate,limit)
   if(clip===9&&stageNo<cuts.length){
    let edge=chainEnd[stageNo-1]
@@ -2834,11 +2979,13 @@ function update(dt){
     else next=edge
    }
   }
-  const custom=higan||pirate||(kasumi||heavyHero)&&clip>=8
+  const custom=kongo||higan||pirate||(kasumi||heavyHero)&&clip>=8
   const prev=custom?null:frameAt(old).Root.p
   time=next
   let travel=custom?0:frameAt(time).Root.p.sub(prev).multiplyScalar(s).z
-  if(higan){
+  if(kongo){
+   travel=kongoTravel(old)
+  }else if(higan){
    travel=updateHigan(old)
   }else if(kasumi&&custom){
    travel=updateKasumi(old,dt)
@@ -2853,7 +3000,7 @@ function update(dt){
      travel=Math.min(step*10,Math.max(0,gap-1.55)*step/(end-old))
     }
    }
-   if(clip===8&&old<1.56&&time>=1.56)shoot(true)
+   if(clip===8&&old<waterRelease&&time>=waterRelease)shoot(true)
   }else if(custom){
    const end=clip===8?.66:cuts[stageNo-1]
    const gap=Math.hypot(aimTarget().x-x,aimTarget().z-z)
@@ -2893,11 +3040,11 @@ function update(dt){
   if(clip===9){
    for(let [i,t] of cuts.entries()){
     if(pirate&&i<2&&old<t-.11&&time>=t-.11)sound('swish',.68,1.1)
-    if(old<t&&time>=t)higan?impact([53,60,95][i],2.72,false,i===2?.12:.075):kasumi?impact([21,26,23,30,42][i],2.14,false):pirate?(i<2?impact([38,44][i],2.13,false):shoot()):heavyHero?impact([72,88,138][i],2.68,false,i===2?.12:.08):ranged?releaseWave(i):impact([32,38,64][i],1.93,false)
+    if(old<t&&time>=t)kongo?impact([32,38,44,46,86][i]*.7,i===2?1.98:2.95,false,(i===4?2:1)/30,'thrust'):higan?impact([53,60,95][i],2.72,false,i===2?.12:.075):kasumi?impact([21,26,23,30,42][i],2.14,false):pirate?(i<2?impact([38,44][i],2.13,false):shoot()):heavyHero?impact([72,88,138][i],2.68,false,i===2?.12:.08):ranged?releaseWave(i):impact([32,38,64][i],1.93,false)
    }
   }
   if(riposte&&clip===9&&time>=cuts[3])riposte=false
-  if(clip===8&&!ranged&&!pirate&&!kasumi)for(let t of skillHits)if(old<t&&time>=t){
+  if(clip===8&&!ranged&&!pirate&&!kasumi&&!kongo)for(let t of skillHits)if(old<t&&time>=t){
    if(higan)impact(higanCast.power,higanCast.radius,false,.16,'scythe')
    else if(heavyHero){
     const final=t===skillHits.at(-1)
@@ -2914,13 +3061,14 @@ function update(dt){
    riposte=false;switchTo(walking?11:10)
   }
  }else{
-  time=(time+dt)%(higan?(clip===11?1.6:3):pirate?(clip===11?.54:4):heavyHero?(clip===11?1/.6:5):clip===10&&ranged?5:M.clips[clip][2])
+  time=(time+dt*(kongo&&clip===11?kongoTempo.walk:1))%(kongo?(clip===11?1.16:3.2):higan?(clip===11?1.6:3):pirate?(clip===11?.54:4):heavyHero?(clip===11?1/.6:5):clip===10&&ranged?5:M.clips[clip][2])
   if(wolf&&enemy.zones.some(p=>onGlaze(p,x,z))){
    const blend=1-Math.exp(-dt*(walking?1.25:.52))
    slipX+=((walking?u:0)-slipX)*blend;slipZ+=((walking?v:0)-slipZ)*blend
    const speed=runSpeed();move(slipX*speed*dt,slipZ*speed*dt)
   }else if(walking){slipX=u;slipZ=v;const speed=runSpeed();move(u*speed*dt,v*speed*dt)}
  }
+ if(kongo)updateLance()
  if(!result)ai(dt)
  attacks.stepAt=Infinity
  if(waves.length)fly(dt)
@@ -3378,6 +3526,7 @@ function frame(dt){
  }
 }
 function drawBattle(){
+ if(kongo)drawKongoState()
  if(higan){
   akaActor.justAge=clock-butterflyAt
   akaActor.skillId=higanCast.id

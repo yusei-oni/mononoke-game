@@ -53,15 +53,17 @@
   $('modeInfo').textContent=Forge.seals[target]+'　'+Forge.held(p.seals[target],'枚')+'　／　'+['勝利時に20%で獲得','勝利時に1枚獲得',noSeal?'HARDで入手できます':'出撃後に1枚使用して挑戦'][mode]
   if(!hint&&!noSeal)confirmHunt.href='battle.html?'+new URLSearchParams({boss:bosses[target],hero,mode:['normal','hard','very-hard'][mode]})
  }
- cardList.forEach((card,i)=>card.onclick=()=>{
-  const p=Forge.read()
-  target=i;mode=Forge.unlockHint(p,i,0)?0:-1
+ function openHunt(i,recommended){
+  const p=Forge.read(),card=cardList[i]
+  target=i;mode=recommended??(Forge.unlockHint(p,i,0)?0:-1)
   $('bossStats').open=false
   $('targetName').textContent=card.querySelector('h3').textContent
   $('region').textContent=card.querySelector('small').textContent
   $('targetArt').src=card.querySelector('img').src
   showHunts(p);showHunt()
- })
+ }
+ GameUI.openHunt=openHunt
+ cardList.forEach((card,i)=>card.onclick=()=>openHunt(i))
  const showHunt=GameUI.bind(hunt,$('closeHunt'))
  modeButtons.forEach((button,i)=>button.onclick=()=>{
   mode=i;$('bossStats').open=false;showHunts(Forge.read())
@@ -81,9 +83,9 @@
   $('levelRange').textContent='Lv.'+lv+(b?' → '+(lv+1):'　MAX')
   $('levelFill').style.width=lv+'%'
   $('comparison').innerHTML='<div class="trainRow labels"><span>基礎能力</span><span>現在</span><span>'+(b?'強化後':'上限')+'</span></div>'+rows.map(([key,label,unit=''])=>
-    '<div class="trainRow"><span>'+label+'</span><span>'+fmt(a[key])+unit+'</span><strong>'+(b?fmt(b[key])+unit:'—')+'</strong></div>').join('')
+    '<div class="trainRow"><span>'+label+'</span><span>'+fmt(GameUI.statValue(key,a[key]))+unit+'</span><strong>'+(b?fmt(GameUI.statValue(key,b[key]))+unit:'—')+'</strong></div>').join('')
   const live=Levels.combat(id,p)
-  $('liveStats').textContent='装備込み　'+rows.map(([k,label,unit=''])=>label+' '+fmt(live[k])+unit).join('　')+'　CT '+live.ct+'秒'
+  $('liveStats').textContent='装備込み　'+rows.map(([k,label,unit=''])=>label+' '+fmt(GameUI.statValue(k,live[k]))+unit).join('　')+'　CT '+live.ct+'秒'
   $('trainTrait').innerHTML=GameUI.traitInfo(id,lv)
   const lack=cost-p.coins
   $('advance').disabled=!b||lack>0
