@@ -121,7 +121,7 @@ const inDojo=!new URLSearchParams(location.search).has('studio');document.docume
 <div id="traitBuff" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 12 12 23 2 12Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="healMark" d="M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5Z"/><path class="powerMark" d="m12 5 5 9-4-2v6h-2v-6l-4 2Z" fill="currentColor"/><path class="speedMark" d="M8 8l4 4-4 4m5-8 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path class="critMark" d="m12 4 2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="currentColor"/></svg><span id="traitValue"></span></div>
 <div id=stat><span id=hits>0</span> HIT <span id=damage></span></div></div>
 <div id=battleMessages><div id=tell></div><div id=notice></div></div>
-<div id=over hidden><div><h1 id=verdict></h1><section id="fightReport" aria-label="今回の戦績"></section><div id=loot></div><div class="resultActions"><button id=retry>再戦</button><a href="./">ホームに戻る</a></div></div></div>
+<div id=over hidden><div><h1 id=verdict></h1><section id="fightReport" aria-label="今回の戦績"></section><div id=loot></div><div class="resultActions"><button id=retry>再戦</button><a href="./">ホームに戻る</a><a id="shareVictory" hidden target="_blank" rel="noopener noreferrer">Xに投稿</a></div></div></div>
 
 <div id=stick aria-label="移動"><div id=knob></div></div>
 <div id=act>

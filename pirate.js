@@ -1,10 +1,12 @@
-function Mariner(T,map){
+function Mariner(T,map,face){
 const V=(...a)=>new T.Vector3(...a),P=(x,y,z=0)=>V(x,1000-y,z),pi=Math.PI,deg=pi/180,root=new T.Group(),parts=[],M={}
 function mat(id,c,r,m,tex=false){
  M[id]=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,map:tex?map:null,side:T.DoubleSide});M[id].name=id;M[id].atlas=tex
 }
 mat('lacquer',0xffffff,.26,.24,true);mat('silk',0xffffff,.86,.01,true);mat('portrait',0xffffff,.87,0,true);mat('steel',0xffffff,.2,.39,true)
 mat('gold',0xffbb55,.25,.54);mat('edge',0xfbe4ad,.24,.4);mat('red',0xb90818,.23,.3);mat('wine',0x570813,.34,.15);mat('hair',0x241e2a,.56,.08);mat('lock',0x382e38,.48,.08);mat('black',0x211c25,.78,.05);mat('cord',0xf3d9b8,.76,0);mat('skin',0xffc38e,.85,0);mat('iron',0x414050,.32,.5)
+M.portrait.map=face
+mat('earFold',0x9d5839,.84,0)
 function group(name,x=0,y=1000,z=0){
  const g=new T.Group();g.name=name;g.position.copy(P(x,y,z));g.bind=g.position.clone();root.add(g);parts.push(g);return g
 }
@@ -21,7 +23,8 @@ const clamp=(a,b,c)=>Math.min(c,Math.max(a,b))
 mat('linen',0xeee1d2,.91,0);mat('snow',0xe6dcd3,.7,0);mat('shade',0xbeb1ac,.8,0);mat('flesh',0xcb8a5d,.86,0);mat('navy',0x342f41,.91,0);mat('leather',0x553326,.57,.04);mat('brass',0xc38a45,.34,.52);mat('boot',0x301d1c,.68,0);mat('wood',0x854425,.55,.06);mat('silver',0xc3ced3,.22,.61);mat('sea',0x162437,.33,.22)
 const hips=group('Pelvis',0,427),body=group('Shirt',0,351),head=group('Captain',0,123),tail=group('Silver ponytail',0,85,-67)
 function oval(g,m,x,y,z,w,h,d){
- const a=new T.SphereGeometry(1,16,12);a.scale(w,h,d);a.translate(...P(x,y,z).sub(g.bind).toArray());g.add(new T.Mesh(a,M[m]))
+ const small=g!==head&&Math.max(w,h,d)<=10
+ const a=new T.SphereGeometry(1,small?10:16,small?7:12);a.scale(w,h,d);a.translate(...P(x,y,z).sub(g.bind).toArray());g.add(new T.Mesh(a,M[m]))
 }
 function shell(g,m,rows,uvfn,n=32,pow=1){
  const pts=[],idx=[],uv=[],q=a=>Math.sign(a)*Math.abs(a)**pow
@@ -30,7 +33,12 @@ function shell(g,m,rows,uvfn,n=32,pow=1){
   for(let i=0;i<n;i++){
    const a=i*2*pi/n,u=q(Math.sin(a)),v=q(Math.cos(a))
    const nose=g===head&&m==='portrait'?(rows[j][5]||0)*Math.exp(-u*u*42)*Math.max(v,0):0
-   pts.push(P(x+w*u,y,z+d*v+nose))
+   // Receding temples and a central point in the swept-back hairline.
+   let height=y
+   if(g===head&&m==='silk'&&v>0&&y===43){
+    height=43+v*(9*Math.exp(-Math.abs(u)*9)-18+21*Math.abs(u)**3)
+   }
+   pts.push(P(x+w*u,height,z+d*v+nose))
    if(j){let b=j*n+i,c=j*n+(i+1)%n;idx.push(b-n,b,c,c,c-n,b-n)}
   }
  }
@@ -42,11 +50,17 @@ function shell(g,m,rows,uvfn,n=32,pow=1){
    const [y,x,z,w,d]=rows[j],u=q(Math.sin(i*2*pi/n))
    let [tx,ty]=uvfn(x,y,w,u,back)
    const side=Math.abs(Math.sin((b+.5)*2*pi/n))>.81,depth=z+d*q(Math.cos(i*2*pi/n))
-   if(g===head&&m==='portrait'&&u>0&&Math.sin((b+.5)*2*pi/n)>.71){tx=758-depth*.97;ty=y}
+   if(m==='portrait'){
+    const angle=i*2*pi/n,arc=Math.asin(Math.sin(angle))
+    const extent=Math.cos(angle)<0?(b<n/2 ? .49 : -.49):clamp(arc*(.30-.097*clamp((y-72)/33,0,1)),-.49,.49)
+    const strapOffset=y<=32 ? -.054 : y===51 ? -.01 : 0
+    uv.push(.5+extent+strapOffset*Math.max(0,1-Math.abs(arc)),1-[.01,.012,.077,.201,.313,.485,.555,.65,.74,.88,.98,.99][j])
+    continue
+   }
    if(g===body&&back){tx=1250+(b<n/2?-1:1)*(49+Math.abs(u)*17);ty=clamp(y,175,344)}
    if(g===body&&y>273&&!back){tx=280+u*w*.44}
    if(g===hips&&x===0){tx=back?1250-u*w*.7:280+u*w*.63;if(Math.floor(k/(6*n))>=3){tx=227+u*13;ty=478}}
-   if(side&&g===head&&m==='silk'){tx=761-depth*.89;ty=Math.max(13,y)}
+   if(side&&g===head&&m==='silk'){tx=clamp(778-depth*.55,756,799);ty=clamp(10+y*.51,14,56)}
    if(side&&g===tail){tx=758-depth*.87;ty=Math.min(y,275)}
    if(side&&g.name.startsWith('UpperArm')){tx=776-depth*.47;ty=clamp(y,166,319)}
    if(side&&g.name.startsWith('Forearm')){tx=777-depth*.52;ty=clamp(y,348,432)}
@@ -80,14 +94,14 @@ for(let i=0;i<8;i++){
 for(let s of [-1,1])for(let i=1;i<4;i++)oval(hips,'brass',s*(22+12*i),393,76-i*5,2,2,2)
 shell(hips,'silk',[[399,61,66,19,11],[440,63,72,20,11],[481,73,80,17,8],[513,74,90,21,8],[551,81,93,14,5],[578,90,94,9,2]],(x,y,w,u)=>[280+x+w*u*.62,y],16,.73)
 shell(body,'flesh',[[82,0,0,25,26],[124,0,0,30,28],[141,0,0,40,34]])
-shell(head,'portrait',[[13,0,-5,16,21],[32,0,-1,43,45],[51,0,0,50,51],[63,0,0,49,53,2],[72,0,0,48,52,7],[83,0,0,46,54,14],[87,0,0,45,53,11],[94,0,1,43,53,3],[105,0,3,37,50],[116,0,10,28,39],[126,0,22,13,21],[129,0,28,4,6]],(x,y,w,u,b)=>b?[1250-u*w*.78,Math.min(100,y)]:[280+u*w*.98,y],64)
+const faceRows=[[13,0,-5,16,21],[32,0,-1,43,45],[51,0,0,50,51],[63,0,0,49,53,2],[72,0,0,48,52,7],[83,0,0,46,54,14],[87,0,0,45,53,11],[94,0,1,43,53,3],[105,0,3,37,50],[116,0,10,28,39],[126,0,22,13,21],[129,0,28,4,6]]
+shell(head,'portrait',faceRows,(x,y,w,u,b)=>b?[1250-u*w*.78,Math.min(100,y)]:[280+u*w*.98,y],64)
 for(let s of [-1,1]){
- oval(head,'flesh',49*s,81,-13,6,13,8)
- oval(head,'leather',54*s,80,-13,2,8,4)
- oval(head,'brass',51*s,96,-13,3.5,5,3)
+ const ear=typeof sculptEar==='function'?sculptEar:require('./aka.js').sculptEar
+ ear(mesh,P,head,s,49,81,-11,14,8,'flesh')
 }
-tube(head,'black',[[-43,65,26],[-51,62,0],[-49,60,-22]],2)
-shell(head,'silk',[[6,0,-12,5,7],[11,0,-12,29,35],[22,0,-13,45,51],[33,0,-12,53,56],[46,0,-18,56,53],[65,0,-28,53,40],[86,0,-33,48,31],[105,0,-38,35,18]],(x,y,w,u,b)=>b?[1250-w*u*.83,Math.max(13,y)]:[280+w*u*.88,clamp(y,14,29)])
+tube(head,'black',[[-28,73,45],[-37,72,37],[-45,67,25],[-50,62,0],[-49,60,-22]],2)
+shell(head,'silk',[[6,0,-12,5,7],[11,0,-12,29,35],[22,0,-13,45,51],[21,0,-11,43,46],[43,0,-10,55,61],[65,0,-28,53,40],[86,0,-33,48,31],[105,0,-38,35,18]],(x,y,w,u,b)=>b?[1250-w*u*.83,Math.max(13,y)]:[1250+w*u*.70,clamp(y,16,49)],48)
 for(let s of [-1,1])for(let i=0;i<6;i++){
  let x=s*(13+6*i)
  tube(head,i%2?'snow':'shade',[[x*.26,26+i,43],[x,12+i*3,24],[x*1.25,24+i*4,-24],[x*.56,61,-59],[0,85,-69]],i%2?4:1.4)
@@ -102,7 +116,6 @@ for(let s of [-1,1]){
  }
  tube(head,'snow',[[s*34,29,37],[s*51,42,28],[s*55,61,21],[s*61,78,25]],2.5)
  tube(head,'snow',[[s*32,14,23],[s*53,23,11],[s*67,46,5]],1.4)
- tube(head,'snow',[[s*40,53,22],[s*43,75,22],[s*39,99,27],[s*20,117,39]],3.1)
  for(let j=0;j<4;j++){
   const a=16+7*j
   tube(tail,j%2?'snow':'shade',[[s*9,95,-84],[s*a,136,-112-j*6],[s*(a+6),164,-135+j*6],[s*(a-1),206,-135],[s*(a-7),242,-120],[s*(a-12),277-j*4,-105]],j%2?3.8:1.3)
@@ -112,11 +125,67 @@ for(let s of [-1,1]){
  mesh(body,'silk',collar,s>0?[0,3,1,1,3,2,0,4,3]:[0,1,3,1,2,3,0,3,4],collar.flatMap(v=>[(280+v.x)/1536,1-(1000-v.y)/1024]))
  tube(body,'shade',[[s*32,115,34],[s*52,135,49],[s*73,177,57],[s*44,159,74]],1.1)
 }
-oval(head,'black',-17,70,51,12,11,5)
-tube(head,'boot',[[-23,68,55],[-1,56,54],[24,34,43],[35,28,35]],1.5)
+// Follow the cheek ellipses down to the chin. Each lock grows out of the
+// skin and sweeps inward, with shorter highlights over a darker undercoat.
+function beard(){
+ const pts=[],idx=[]
+ const point=(angle,y,lift)=>{
+  const j=faceRows.findIndex(row=>row[0]>=Math.min(126,y))
+  const a=faceRows[j-1],b=faceRows[j],t=clamp((y-a[0])/(b[0]-a[0]),0,1)
+  const at=k=>a[k]+(b[k]-a[k])*t
+  const chin=clamp((y-116)/10,0,1)
+  const depth=angle<0&&y<76?Math.min(lift,1.3):lift
+  return P((at(3)+depth)*Math.sin(angle),y,at(2)+(at(4)+depth+chin*3)*Math.cos(angle))
+ }
+ function lock(angle,start,end,width,lift,offset){
+  const base=pts.length,sign=Math.sign(angle)
+  for(const [t,w,d] of [[0,.01,-.12],[.26,.61,.42],[.58,1,1],[.81,.63,1.03],[1,.01,1.14]]){
+   const y=start+t*(end-start),a=angle-sign*t*offset
+   for(let k=0;k<6;k++){
+    const r=k*pi/3
+    pts.push(point(a+Math.cos(r)*width*w,y,d*lift+Math.sin(r)*w*.82))
+   }
+  }
+  for(let j=0;j<4;j++)for(let k=0;k<6;k++){
+   const a=base+6*j+k,b=base+6*j+(k+1)%6
+   idx.push(a,a+6,b,b,a+6,b+6)
+  }
+ }
+ for(const side of [-1,1]){
+  for(let k=0;k<7;k++){
+   const a=1.17+k*.06
+   lock(side*a,54+k*1.6,98+k*1.4,.081,1.7+.55*Math.sin(k*4),.12)
+  }
+ }
+ for(let i=-21;i<=21;i++){
+  const a=i*.069,x=Math.abs(a),u=clamp((x-.62)/.64,0,1)
+  const start=113-6*x-33*u+2.6*Math.sin(i*4)
+  const end=130-12*x*x+Math.cos(i*3)*1.4
+  lock(a,start,end,.104,2.85+.3*Math.cos(i*2),x*.099)
+ }
+ mesh(head,'shade',pts,idx)
+ pts.length=idx.length=0
+ for(const side of [-1,1])for(let k=0;k<5;k++){
+  lock(side*(1.22+k*.065),56+k*1.6,90+2*k,.048,2.6+.55*Math.cos(k*5),.115)
+ }
+ for(let i=-27;i<=27;i++){
+  const a=i*.052,x=Math.abs(a),u=clamp((x-.62)/.64,0,1)
+  lock(a,112-6*x-30*u+2.3*Math.sin(i*4),131-12*x*x+1.45*Math.sin(i*5),.047,3.8+.65*Math.sin(i*4),x*.065+.032*Math.cos(i*3))
+ }
+ for(let i=-3;i<=3;i++)lock(i*.043,107+Math.abs(i),121+Math.cos(i*2),.046,2.9,.02)
+ mesh(head,'snow',pts,idx)
+}
+beard()
+oval(head,'black',-20,70,48,13,10,6)
+tube(head,'boot',[[8,52,50],[15,43,48],[25,32,42]],1.5)
 for(let s of [-1,1]){
  tube(tail,'shade',[[s*11,99,-80],[s*28,143,-77],[s*21,200,-87],[s*17,255,-94],[s*2,300,-90]],2)
 }
+// Narrow the head and all attached details equally in X/Z. Keep Y and the rig unchanged.
+const headScale=.83
+for(const part of head.children)part.geometry.scale(headScale,1,headScale)
+// Bring the hair tie forward with the skull without moving the ponytail pivot.
+for(const part of tail.children)part.geometry.translate(0,0,tail.bind.z*(headScale-1))
 const limbs=[]
 for(const s of [-1,1]){
  const side=s<0?'R':'L'

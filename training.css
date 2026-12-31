@@ -34,6 +34,9 @@
 #modeInfo{color:#d7e2ef;font-size:13px;margin:10px 0 15px}
 .card .sealCount{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;font:600 11px/1.4 system-ui;padding:4px 8px 4px 1px;border-radius:8px;background:#081421d9;color:#fff0c9}
 .card .sealCount img{position:static;width:36px;height:38px;object-fit:contain;z-index:auto}
+:is(.grid .card,.huntCover)>img:is([src$="medusa.webp"],[src$="kagerou.webp"]){left:18%;object-position:center;mask-image:linear-gradient(to right,transparent,#000 22%)}
+.grid .card.locked{filter:saturate(.32);opacity:.62}
+.grid .card.locked:is(:hover,:focus-visible){opacity:.8}
 .card.locked .launch{background:#354254;color:#dde5ed;gap:0}
 .card.locked .launch:after{content:none}
 .card .hp{letter-spacing:0;text-shadow:0 1px 3px #000}
@@ -65,6 +68,7 @@
 #hunt{max-height:94dvh;width:min(94vw,520px)}
 .huntCover{position:relative;isolation:isolate;height:clamp(105px,24dvh,200px);display:flex;align-items:end;padding:18px}
 .huntCover img,.huntCover:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.huntCover #targetArt[src$="kagerou.webp"]{object-position:center 14%}
 .huntCover:before{content:"";background:linear-gradient(transparent,#102134),linear-gradient(90deg,#081626a3,transparent);z-index:-1}
 .huntCover small{color:#ffdf98;letter-spacing:.22em}
 .huntCover h3{font-size:26px;margin:5px 0 0}
@@ -82,7 +86,9 @@
 
 /* Locked choices remain selectable so the player can inspect prerequisites. */
 #modesHome .locked small{color:#f1c68e}
-#modesHome .locked:not([aria-pressed=true]){border-style:dashed;color:#9dafbe}
+#modesHome .locked{border-style:dashed}
+#modesHome .locked:not([aria-pressed=true]){color:#9dafbe}
+#modesHome .locked[aria-pressed=true]{box-shadow:none}
 #huntRecord{border:1px solid #779eb64d;background:#132c40;border-radius:10px;margin-top:12px;padding:12px}
 #huntRecord .huntLine{margin:0;letter-spacing:.045em}
 #recordLabel{font-size:12px;color:#bed5e3;font-weight:700}

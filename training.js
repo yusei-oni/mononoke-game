@@ -46,7 +46,7 @@
   $('recordLabel').textContent=Levels.modes[mode]
   $('killCount').textContent='討伐数　'+fmt(wins,'回')
   $('unlockHint').hidden=!!wins&&!hint
-  $('unlockHint').textContent=hint||(p.legacyAccess?'この難易度で再討伐すると能力値を表示':'この難易度で初討伐すると能力値を表示')
+  $('unlockHint').textContent=hint||(Forge.hasLegacyAccess(p,target)?'この難易度で再討伐すると能力値を表示':'この難易度で初討伐すると能力値を表示')
   $('basePay').textContent='基礎報酬　'+Forge.amount(Forge.rewardBase(target,mode))
   $('stoneRate').textContent='金の小石　入手率 '+Math.round(Forge.stoneRate*100)+'%'
   $('dropRates').textContent=Forge.chance[mode].map((n,j)=>'R'+(j+1)+'素材 '+(n?n+'%':'対象外')).join('　')

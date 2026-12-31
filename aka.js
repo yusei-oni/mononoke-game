@@ -1,10 +1,12 @@
-function Vermilion(T,map){
+function Vermilion(T,map,face){
 const V=(...a)=>new T.Vector3(...a),P=(x,y,z=0)=>V(x,1000-y,z),pi=Math.PI,deg=pi/180,root=new T.Group(),parts=[],M={}
 function mat(id,c,r,m,tex=false){
  M[id]=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,map:tex?map:null,side:T.DoubleSide});M[id].name=id;M[id].atlas=tex
 }
 mat('lacquer',0xffffff,.26,.24,true);mat('silk',0xffffff,.86,.01,true);mat('portrait',0xffffff,.87,0,true);mat('steel',0xffffff,.2,.39,true)
 mat('gold',0xffbb55,.25,.54);mat('edge',0xfbe4ad,.24,.4);mat('red',0xb90818,.23,.3);mat('wine',0x570813,.34,.15);mat('hair',0x241e2a,.56,.08);mat('lock',0x382e38,.48,.08);mat('black',0x211c25,.78,.05);mat('cord',0xf3d9b8,.76,0);mat('skin',0xffc38e,.85,0);mat('iron',0x414050,.32,.5)
+M.portrait.map=face
+mat('earFold',0xc28057,.84,0)
 function group(name,x=0,y=1000,z=0){
  const g=new T.Group();g.name=name;g.position.copy(P(x,y,z));g.bind=g.position.clone();root.add(g);parts.push(g);return g
 }
@@ -14,19 +16,20 @@ function mesh(g,m,pts,idx,uv=[]){
  a.computeVertexNormals();let o=new T.Mesh(a,M[m]);g.add(o);return o
 }
 function tube(g,m,points,r,n=8){
- let c=new T.CatmullRomCurve3(points.map(a=>P(...a).sub(g.bind))),geo=new T.TubeGeometry(c,Math.max(5,points.length*2),r,n,false)
+ let c=new T.CatmullRomCurve3(points.map(a=>P(...a).sub(g.bind))),geo=new T.TubeGeometry(c,points.length===2?1:points.length,r,r<=2?5:n,false)
  g.add(new T.Mesh(geo,M[m]))
 }
 const clamp=(a,b,c)=>Math.min(c,Math.max(a,b))
 // Rows in the reference drawing's coordinate system. Each cross-section has independent width and depth.
 function loft(g,m,rows,opts={}){
- const {front=261,back=1077,n=28,pow=1,margin=.94,stretch=1,off=0,cap=true}=opts
+ const {front=261,back=1077,n=20,pow=1,margin=.94,stretch=1,off=0,cap=true}=opts
  let pts=[],idx=[],uv=[],q=t=>Math.sign(t)*Math.abs(t)**pow
  for(let j=0;j<rows.length;j++){
   let [y,x,z,w,d,ty=y,tw=w,tx=x]=rows[j]
   for(let i=0;i<n;i++){
    let a=2*pi*i/n,u=q(Math.sin(a)),v=q(Math.cos(a))
-   pts.push(P(x+w*u,y,z+d*v))
+   const nose=m==='portrait'&&v>0 ? (rows[j][8]||0)*Math.exp(-35*u*u) : 0
+   pts.push(P(x+w*u,y,z+d*v+nose))
    let rear=i>n/4&&i<3*n/4
    uv.push(((rear?back:front)+(rear?-1:1)*(tx+clamp(u,-margin,margin)*tw)*stretch+off)/1536,1-ty/1024)
    if(j){let b=j*n+i,c=j*n+(i+1)%n;idx.push(b-n,b,c,c,c-n,b-n)}
@@ -54,9 +57,18 @@ function loft(g,m,rows,opts={}){
      else{yy=clamp(yy,183,284);xx=sign*(131+(yy-182)*.34)+s*12}
     }
     if(g.name.startsWith('Bracer')){xx=sign*(yy<399?164:178)+s*12;yy=clamp(yy,374,477)}
-    if(g===head&&yy<65)xx*=.6
-    if(g===head && rear){xx*=.7;yy=Math.min(yy,108)}
-    if(g===head&&!rear&&yy>108)xx*=.9
+    if(m==='portrait'){
+     // Continue past the temples into blank skin, never mirror the eyes.
+     const angle=2*pi*(l%n)/n,arc=Math.asin(Math.sin(angle))
+     const extent=Math.cos(angle)<0?(i<n/2 ? .49 : -.49):clamp(arc*(yy>=115 ? .34 : .327),-.49,.49)
+     // Ease the brow towards the temples, then taper the correction across the lids.
+     const r=Math.floor(l/n),distance=Math.abs(extent)
+     const tilt=clamp((.139-distance)/.109,-1,1)*clamp(distance/.05,0,1)
+     const v=[.01,.015,.15,.26,.38,.54,.703,.825,.955,.99][r]
+     const lift=[0,0,.048,.062,.019,0,0,0,0,0][r]
+     u.setXY(k,.5+extent,1-v-lift*tilt)
+     continue
+    }
     if(g===chest&&m==='silk')xx*=.7
     u.setXY(k,((rear?back:front)+(rear?-1:1)*xx*stretch+off)/1536,1-yy/1024)
    }
@@ -68,35 +80,58 @@ function band(g,m,row,h=3){
  loft(g,m,[[y-h,x,z,w,d],[y-h*.5,x,z,w+1.4,d+1.4],[y,x,z,w,d]],{cap:false})
 }
 function oval(g,m,x,y,z,w,h,d){
- loft(g,m,Array.from({length:11},(_,i)=>{let a=pi*i/10;return [y-h*Math.cos(a),x,z,Math.max(.1,w*Math.sin(a)),Math.max(.1,d*Math.sin(a))]}),{n:16})
+ loft(g,m,Array.from({length:8},(_,i)=>{let a=pi*i/7;return [y-h*Math.cos(a),x,z,Math.max(.1,w*Math.sin(a)),Math.max(.1,d*Math.sin(a))]}),{n:12})
 }
 const chest=group('Cuirass',0,375),belt=group('Girdle',0,390),head=group('Head',0,152),locks=group('Ponytail',0,42,-64)
-loft(chest,'black',[[135,0,0,39,38],[160,0,0,62,53],[194,0,0,141,64],[225,0,0,125,70],[355,0,0,78,57]])
+loft(chest,'black',[[165,0,0,42,38],[178,0,0,72,55],[194,0,0,141,64],[225,0,0,125,70],[355,0,0,78,57]])
 loft(chest,'lacquer',[[169,0,0,78,55],[181,0,0,104,65],[208,0,2,112,75],[249,0,4,110,81],[275,0,3,102,78],[303,0,1,88,69],[320,0,0,80,64]],{pow:.78,margin:.9})
 for(let j=0;j<3;j++){
  let y=304+j*19,w=85-j*3
  loft(chest,'lacquer',[[y,0,0,w-3,64-j],[y+6,0,0,w+1,67-j],[y+21,0,0,w-2,65-j]])
  band(chest,'wine',[y+21,0,0,w-1,66-j],2)
 }
-loft(chest,'silk',[[123,0,0,40,37,146],[149,0,0,46,42],[178,0,0,50,47]])
-band(chest,'gold',[148,0,0,46,42],2)
-loft(head,'skin',[[100,0,0,28,30],[165,0,0,34,33]])
-loft(head,'portrait',[[32,0,-3,35,40],[54,0,0,51,53],[75,0,3,52,57],[96,0,5,49,57],[111,0,9,44,52],[125,0,16,37,43],[142,0,28,17,28],[147,0,36,6,14]],{pow:.83,margin:.97,n:40})
-loft(head,'hair',[[20,0,-17,13,17],[32,0,-17,47,48],[53,0,-15,61,63],[79,0,-20,58,61],[114,0,-28,49,45],[137,0,-35,33,26]])
-function tuft(g,m,rows){loft(g,m,rows.map(([x,y,z,r,d=r*.62])=>[y,x,z,r,d]),{n:8})}
-for(let i=-4;i<=4;i++){
- let t=i/4,x=t*52,z=59-30*t*t,end=[115,79,84,102,72,66,78,86,119][i+4]
- tuft(head,i%2?'hair':'lock',[[x*.48+6,23,-6,4],[x*.82,38,z*.69,15],[x,54,z,12],[x-6,Math.min(end-5,end*.75+8),z+6,7],[x+(i<=0?-14:10),end,z+11,.25]])
+// Open standing collar. The leading edges dip below the chin.
+for(const side of [-1,1]){
+ const pts=[],idx=[],rim=[]
+ for(let i=0;i<=20;i++){
+  const t=i/20,a=.14+(pi-.14)*t,x=side*Math.sin(a),z=Math.cos(a)
+  const top=139+19*Math.exp(-t*8)
+  pts.push(P(x*33,top,z*34),P(x*37,top+4,z*38),P(x*47,178,z*50))
+  rim.push([x*34,top+1,z*35])
+  if(i)for(let k=3*i;k<3*i+2;k++)idx.push(k-3,k,k+1,k+1,k-2,k-3)
+ }
+ mesh(chest,'black',pts,idx)
+ tube(chest,'iron',rim,1.3)
+ tube(chest,'iron',[rim[0],[side*5,166,43],[side*6,178,51]],1.4)
 }
+loft(head,'skin',[[100,0,0,28,30],[148,0,0,31,30],[162,0,0,35,34],[179,0,0,45,47]])
+loft(head,'portrait',[[35,0,-9,31,30],[54,0,0,51,53],[75,0,3,52,57],[85.5,0,4,50.5,57,85.5,50.5,0,1.5],[96,0,5,49,57,96,49,0,3],[109,0,9,45,53,109,45,0,9],[115,0,11,42,50,115,42,0,2],[125,0,16,37,43],[142,0,28,17,28],[147,0,36,6,14]],{pow:.83,margin:.97,n:40})
+loft(head,'hair',[[20,0,-17,13,17],[32,0,-17,47,48],[53,0,-15,61,63],[79,0,-20,58,61],[114,0,-28,49,45],[133,0,-35,33,26],[144,0,-30,22,18]])
+function tuft(g,m,rows){loft(g,m,rows.map(([x,y,z,r,d=r*.62])=>[y,x,z,r,d]),{n:8})}
+// Swept fringe with the part above the scar.
+tuft(head,'hair',[[4,37,36,12],[8,50,49,21],[11,59,54,18],[13,62,56,14,4],[12,65,56,1,2]])
+tuft(head,'hair',[[10,28,12,12],[3,40,42,16],[-15,55,60,16],[-18,73,64,13],[-12,89,68,8],[1,102,68,.3]])
+tuft(head,'lock',[[13,36,44,5],[-1,48,59,10],[-10,66,69,9],[-8,84,71,5],[-2,95,72,.2]])
+tuft(head,'hair',[[10,40,46,8],[2,54,60,7],[-2,69,68,4],[3,82,69,.2]])
+tuft(head,'hair',[[5,32,28,11],[-19,45,50,14],[-32,64,54,10],[-31,77,55,5],[-21,88,59,.2]])
+for(const s of [-1,1]){
+ tuft(head,'hair',[[9,30,22,12],[s*24,42,44,17],[s*37,56,49,14],[s*43,78,48,10],[s*42,100,44,7],[s*34,114,43,.2]])
+ tuft(head,'lock',[[s*24,39,34,8],[s*41,54,41,10],[s*47,77,36,9],[s*46,97,33,6],[s*39,121,28,.2]])
+ tuft(head,'hair',[[s*46,66,22,9],[s*50,92,19,7],[s*43,111,16,4],[s*37,135,12,.2]])
+}
+tuft(head,'lock',[[5,37,35,7],[17,44,53,10],[29,57,56,8],[37,76,53,.3]])
 for(let i=-3;i<=3;i++){
  const x=i*11
  tuft(head,i%2?'lock':'hair',[[x+18,5+Math.abs(i)*4,0,.3],[x,23+Math.abs(i)*3,13,10],[x-7,38,23,13],[x,58,27,10]])
 }
 for(let s of [-1,1]){
- oval(head,'skin',s*49,103,5,10,16,9)
+ tuft(head,'hair',[[s*34,41,29,14],[s*48,61,32,11],[s*52,82,28,8],[s*45,112,21,.3]])
+ tuft(head,'lock',[[s*31,41,14,10],[s*55,59,14,10],[s*69,65,6,5],[s*81,61,-1,.15]])
+ tuft(head,'hair',[[s*41,46,-10,12],[s*57,62,-8,12],[s*64,76,-8,7],[s*79,85,-12,.2]])
+ sculptEar(mesh,P,head,s,51,103,6,15,9,'skin')
  for(let j=0;j<6;j++){
   let z=22-j*14
-  tuft(head,j%2?'lock':'hair',[[36*s,42,z,10],[s*52,62+j*7,z,14],[s*57,79+j*8,z,9],[s*(j%2?80:61),85+j*9,z-10,.2]])
+  tuft(head,j%2?'lock':'hair',[[36*s,42,z,10],[s*52,62+j*7,z,14],[s*56,79+j*7,z,10],[s*([80,66,72,58,55,47][j]),[99,110,118,124,129,134][j],z-10,.2]])
  }
  for(let j=0;j<3;j++)tuft(head,'hair',[[s*15,50,-10-j*14,22],[s*34,34,-14-j*14,15],[s*(54+j*5),26+j*9,-30-j*14,.2]])
  tube(locks,'red',[[s*12,39,-75],[s*18,71,-96],[s*20,121,-105]],2)
@@ -104,14 +139,20 @@ for(let s of [-1,1]){
 }
 oval(locks,'red',0,37,-69,24,17,18)
 for(let i=-3;i<=3;i++)tuft(locks,i%2?'lock':'hair',[[i*14,10+Math.abs(i)*5,-105,1],[i*9,24,-99,16],[i*6,39,-90,16],[i*9,53,-116,12],[i*13,80-i*5,-145+5*i,.1]])
+// Narrow the head and all attached details equally in X/Z. Keep Y and the rig unchanged.
+const headScale=.77 // Scale about the front of the neck (z=32) to keep the chin clear of the collar.
+for(const part of head.children)part.geometry.scale(headScale,1,headScale).translate(0,0,32*(1-headScale))
+// Bring the hair tie forward with the skull without moving the ponytail pivot.
+for(const part of locks.children)part.geometry.translate(0,0,(32-locks.bind.z)*(1-headScale))
 // Belt, braided cord and hanging tails
 loft(belt,'silk',[[352,0,0,79,60],[368,0,0,85,67],[391,0,0,91,69],[413,0,0,91,68]])
 for(let k=0;k<3;k++)tube(belt,'cord',Array.from({length:145},(_,i)=>{
  let a=i*pi/72,b=a*23+k*2*pi/3
  return [(89+5*Math.sin(b))*Math.sin(a),379+5*Math.cos(b),(68+5*Math.sin(b))*Math.cos(a)]
-}),5,6)
+}),5,5)
 oval(belt,'cord',0,379,78,16,14,11)
 const arms=[],legs=[],skirts=[]
+const trouserRows=[[404,57,0,55,55,620],[475,64,0,65,68,615],[550,80,0,75,80,621],[606,92,2,80,83,624],[658,100,0,81,79],[679,103,0,75,72],[698,104,0,57,61],[736,103,0,43,45,710]]
 for(let s of [-1,1]){
  tube(belt,'cord',[[0,380,82],[s*32,409,84],[s*43,391,78],[s*26,380,82],[s*8,383,90],[s*22,454,104]],6)
  oval(belt,'gold',s*22,454,104,8,8,8)
@@ -120,7 +161,7 @@ for(let s of [-1,1]){
  let thigh=group('Hakama'+s,64*s,425),shin=group('Greave'+s,101*s,714),boot=group('Boot'+s,122*s,915)
  legs.push({s,thigh,shin,boot})
  function side(g,m,rows,opt){loft(g,m,rows.map(([y,x,z,w,d,...r])=>[y,x*s,z,w,d,...r]),opt)}
- side(thigh,'silk',[[404,57,0,55,55,620],[475,64,0,65,68,615],[550,80,0,75,80,621],[606,92,2,80,83,624],[658,100,0,81,79],[679,103,0,75,72],[698,104,0,57,61],[736,103,0,43,45,710]],{margin:.84})
+ side(thigh,'silk',trouserRows,{margin:.84})
  side(shin,'black',[[690,101,0,36,38],[730,104,0,41,43],[818,116,0,36,38],[927,122,0,28,29]])
  side(shin,'lacquer',[[717,103,7,36,45,728],[737,104,6,51,54],[762,108,2,50,53],[777,110,0,53,55],[814,115,-3,48,53],[875,122,0,35,37],[927,122,0,36,37]],{margin:.88})
  for(let [y,x,w] of [[746,104,51],[778,110,54],[926,122,37]])band(shin,'gold',[y,s*x,y<750?6:0,w,w+2],4)
@@ -128,14 +169,14 @@ for(let s of [-1,1]){
  side(boot,'silk',[[901,122,0,31,33,919],[935,123,0,35,39],[957,127,15,40,57],[973,130,36,44,82],[991,130,37,45,85]],{pow:.77})
  side(boot,'black',[[987,130,36,46,86],[998,130,36,46,86]],{pow:.7})
  let arm=group('Sleeve'+s,127*s,207),fore=group('Bracer'+s,171*s,342),hand=group('Glove'+s,185*s,487)
- arms.push({s,arm,fore,hand})
+ arms.push({s,arm,fore,hand,palm:V()})
  side(arm,'black',[[176,121,0,36,41,300],[234,138,0,43,48,305],[288,153,0,40,43,311],[311,159,0,42,44],[340,171,0,36,38],[363,173,0,30,34,338]],{margin:.77})
  let shoulder=group('Pauldron'+s,127*s,207)
  arms.at(-1).shoulder=shoulder
  for(let j=0;j<4;j++){
-   let y=153+35*j,x=121+j*16,w=39-j*1.6
-   side(shoulder,'lacquer',[[y-(j?4:10),x-7,0,w-17,34,y+12],[y+7,x,0,w-3,54,y+15],[y+36,x+9,0,w+2,62-j*2,y+32],[y+43,x+10,0,w+3,63-j*2,y+37]],{margin:.78})
-   band(shoulder,'gold',[y+43,(x+10)*s,0,w+3,63-j*2],4)
+   let y=163+32*j,x=117+j*10.8,w=46-j*.7
+   side(shoulder,'lacquer',[[y-(j?4:9),x-5,0,j?w-17:10,j?34:13,y+12],[y-2,x-3,0,w-12,44,y+13],[y+7,x,0,w-3,54,y+15],[y+36,x+11,0,w+2,62-j*2,y+32],[y+43,x+12,0,w+3,63-j*2,y+37]],{margin:.78})
+   band(shoulder,'gold',[y+43,(x+12)*s,0,w+3,63-j*2],4)
    for(let z of [-1,1])oval(shoulder,'gold',s*(x+20),y+24,z*(55-j*2),3,4,3)
  }
  side(fore,'black',[[318,166,0,30,32],[381,176,0,34,36],[490,185,0,25,25]])
@@ -147,17 +188,24 @@ for(let s of [-1,1]){
 }
 // Individual overlapping tassets
 for(let i=0;i<8;i++){
- const a=i*pi/4,g=group('Tasset'+i,84*Math.sin(a),398,65*Math.cos(a));skirts.push({g,a})
+ const a=i*pi/4,g=group('Tasset'+i,84*Math.sin(a),398,65*Math.cos(a));skirts.push({g,a,sn:Math.sin(a),cs:Math.cos(a),radius:Math.hypot(91*Math.sin(a),73*Math.cos(a)),flare:0,probes:[]})
  for(let j=0;j<4;j++){
   let pts=[],uv=[],idx=[],trim=[]
   for(let k=0;k<3;k++){
-   let y=391+j*48+[0,15,61][k],w=91+(y-390)*.36+(k?6:0),d=73+(y-390)*.24+(k?6:0)
+   let y=391+j*48+[0,15,61][k],hem=11*clamp((y-470)/80,0,1),w=91+(y-390)*.36+(k?6:0)+hem,d=73+(y-390)*.24+(k?6:0)+hem
    for(let l=0;l<=10;l++){
-    let r=a+(l/10-.5)*.765,x=w*Math.sin(r),z=d*Math.cos(r),h=y-7*Math.abs(l/5-1)
+    const edge=Math.abs(l/5-1),curl=i===0?13*edge**4*clamp((y-420)/65,0,1):0
+    let r=a+(l/10-.5)*.765,x=w*Math.sin(r),z=d*Math.cos(r)+curl,h=y-7*edge
     pts.push(P(x,h,z));uv.push(((i===4?1077:261)+(i===4?-1:1)*clamp(x,-78-(h-390)*.25,78+(h-390)*.25))/1536,1-(Math.min(h,572))/1024)
     if(k===2)trim.push([x,h,z])
     let b=pts.length-1;if(k&&l)idx.push(b-12,b-1,b,b,b-11,b-12)
    }
+  }
+  // Keep a sparse local profile even after battle meshes are batched.
+  for(let row=0;row<3;row++)for(const col of [0,2,5,8,10]){
+   const p=pts[row*11+col].clone().sub(g.bind)
+   p.lever=Math.max(36,p.length())
+   skirts[i].probes.push(p)
   }
   mesh(g,'lacquer',pts,idx,uv);tube(g,'gold',trim,2)
   for(let l of [0,10])tube(g,'gold',[l,l+11,l+22].map(b=>[pts[b].x,1000-pts[b].y,pts[b].z]),1.5)
@@ -237,7 +285,7 @@ function run(t,drive=0){
  function link(g,a,b){
   g.position.copy(a);orient(g,b)
  }
- for(let {arm,fore,hand,s,shoulder} of arms){
+ for(let {arm,fore,hand,s} of arms){
   const side=s>0?'.L':'.R',a=at(arm.bind)
   // Lower only the forward swing and keep both bone lengths constant.
   const upper=joint('Forearm'+side).p.sub(joint('UpperArm'+side).p).setLength(145)
@@ -246,7 +294,7 @@ function run(t,drive=0){
   const e=a.clone().add(upper.applyAxisAngle(X,deg*13*rise))
   const h=e.clone().add(lower.applyAxisAngle(X,deg*24*rise))
   link(arm,a,e);link(fore,e,h);place(hand,h,fore.quaternion)
-  place(shoulder,a,body.clone().slerp(arm.quaternion,.48))
+
  }
  for(let {thigh,shin,boot,s} of legs){
   const side=s>0?'.L':'.R',foot=joint('Foot'+side)
@@ -263,10 +311,95 @@ function run(t,drive=0){
   link(thigh,a,b);link(shin,b,c);place(boot,c,foot.r)
   thigh.scale.y=a.distanceTo(b)/291;shin.scale.y=b.distanceTo(c)/202
  }
- for(let {g,a} of skirts){
-  const shin=joint('Shin'+(Math.sin(a)>0?'.L':'.R')).p
-  const flare=10+Math.max(0,Math.cos(a)*shin.z*.22)
-  place(g,g.bind.clone().sub(V(0,575,0)).applyQuaternion(hips.r).add(center),hips.r.clone().multiply(axis(Y,a/deg)).multiply(axis(X,-flare)).multiply(axis(Y,-a/deg)))
+ fitArmor()
+}
+// Fit each plate independently from the current pose, including seeks and reversals.
+const thighSamples=[]
+for(const [y,x,z,w,d] of trouserRows.slice(0,6)){
+ for(let i=0;i<16;i++){
+  const t=i*pi/8
+  thighSamples.push(V(x-64+w*Math.sin(t),425-y,z+d*Math.cos(t)))
+ }
+}
+const hipsInv=Q(),point=V(),origin=V(),local=Q()
+// Measure clearance in thigh space before drawing the hem inward.
+// Sliding the top out slightly keeps the short upper rows clear as the hem drops.
+const fitPoint=V(),fitAxis=V(),fitRotation=Q(),fitCenter=V()
+for(const leg of legs)leg.inverse=Q()
+function closePlate({g,sn,cs,probes},open){
+ let travel=Math.min(.4,open+.15)
+ fitRotation.copy(belt.quaternion).multiply(local.setFromAxisAngle(fitAxis.set(cs,0,-sn),-open))
+ for(const {thigh,s,inverse} of legs){
+  fitCenter.copy(g.position).sub(thigh.position).applyQuaternion(inverse)
+  local.copy(inverse).multiply(fitRotation)
+  for(const p of probes){
+   fitPoint.copy(p).applyQuaternion(local).add(fitCenter)
+   const y=425-fitPoint.y/thigh.scale.y
+   if(y<290||y>790)continue
+   let i=1
+   while(i<trouserRows.length-1&&y>trouserRows[i][0])i++
+   const lo=trouserRows[i-1],hi=trouserRows[i],u=clamp((y-lo[0])/(hi[0]-lo[0]),0,1)
+   const x=64+s*fitPoint.x-lo[1]-u*(hi[1]-lo[1]),z=fitPoint.z-lo[2]-u*(hi[2]-lo[2])
+   const w=lo[3]+u*(hi[3]-lo[3]),d=lo[4]+u*(hi[4]-lo[4])
+   const gap=(Math.sqrt(x*x/(w*w)+z*z/(d*d))-1)*Math.min(w,d)
+   // Ease out above the hip. The upper rows move away from the thigh.
+   const above=Math.max(0,trouserRows[0][0]-y)
+   const room=gap+above*.64-7+Math.max(0,86-p.lever)*.48
+   travel=Math.min(travel,room/Math.max(88,p.lever-42))
+  }
+ }
+ if(travel<=0)return open
+ g.position.addScaledVector(fitAxis.set(sn,0,cs).applyQuaternion(belt.quaternion),37*travel)
+ return open-travel
+}
+function fitArmor(){
+ for(const {arm,shoulder} of arms){
+  shoulder.position.copy(arm.position)
+  shoulder.quaternion.copy(arm.quaternion)
+  shoulder.scale.y=arm.scale.y
+ }
+ hipsInv.copy(belt.quaternion).invert()
+ for(const panel of skirts)panel.flare=0
+ // In belt space each thigh ring supplies a clearance angle at the hinge.
+ for(const {thigh,s} of legs){
+  origin.copy(thigh.position).sub(belt.position).applyQuaternion(hipsInv)
+  local.multiplyQuaternions(hipsInv,thigh.quaternion)
+  for(const p of thighSamples){
+   point.set(p.x*s,p.y*thigh.scale.y,p.z).applyQuaternion(local).add(origin)
+   const drop=-point.y-8
+   if(drop>265)continue
+   const azimuth=Math.atan2(point.x/91,point.z/73)
+   const radius=Math.hypot(point.x,point.z)
+   for(const panel of skirts){
+    const {a,sn}=panel
+    const delta=Math.abs(azimuth-a),gap=Math.min(delta,2*pi-delta)
+    if(gap>.94)continue
+    const reach=radius-panel.radius
+    if(reach<0)continue
+    const angle=Math.atan2(reach+4,Math.max(46,drop))-(.225+.09*sn*sn)
+    panel.flare=Math.max(panel.flare,angle*(1-smooth(.54,.94,gap))*(1-smooth(211,265,drop)))
+   }
+  }
+ }
+ // Limit the outward swing near a glove without changing the grip or sword path.
+ for(const {hand,palm} of arms)palm.set(0,-25,0).applyQuaternion(hand.quaternion).add(hand.position).sub(belt.position).applyQuaternion(hipsInv)
+ for(const leg of legs)leg.inverse.copy(leg.thigh.quaternion).invert()
+ for(const panel of skirts){
+  const {g,sn,cs,flare}=panel
+  let tilt=flare
+  for(const {palm:point} of arms){
+   const along=point.x*sn+point.z*cs,across=Math.abs(point.x*cs-point.z*sn)
+   const reach=along-101*sn*sn-79*cs*cs
+   if(reach<0||reach>290||across>140)continue
+   const weight=Math.abs(sn)<.1 ? 1 : Math.abs(sn)>.95 ? .73 : .44+.16*smooth(.65,.82,flare)
+   const influence=(1-smooth(75,135,across))*weight*smooth(0,45,reach)*(1-smooth(211,290,reach))
+   const limit=Math.atan2(reach-12,Math.max(14,-point.y+35))-.31-.12*smooth(1,1.15,flare)-Math.asin(Math.min(.85,34/Math.hypot(reach,point.y)))
+   tilt-=influence*clamp(tilt-limit,0,.35+.02*smooth(1,1.15,flare))
+  }
+  tilt=Math.max(0,tilt,flare-.32)
+  g.position.set((103+9*tilt)*sn,-6+47*smooth(.42,1.1,tilt),(79+9*tilt)*cs).applyQuaternion(belt.quaternion).add(belt.position)
+  tilt=closePlate(panel,tilt)
+  g.quaternion.copy(belt.quaternion).multiply(local.setFromAxisAngle(point.set(cs,0,-sn),-tilt))
  }
 }
 // Continuous travel around the vertical axis with a counter-turn in the windup.
@@ -309,7 +442,7 @@ function strike(t,mode){
 }
 function pose(t,mode='action',alternate=false){
  for(let g of parts){place(g,g.bind,Q());g.scale.setScalar(1)}
- if(t<0){place(blade,V(355,846,0),Q());return}
+ if(t<0){fitArmor();place(blade,V(355,846,0),Q());return}
  if(mode==='run')return run(t*.6)
  if(mode==='dodge'){
   // Exactly 15 source frames from one support foot to the other.
@@ -331,11 +464,11 @@ function pose(t,mode='action',alternate=false){
   rot.multiply(axis(Y,Math.atan2(-local.z,local.x)/deg*mix))
  }
  place(blade,grip,rot)
- for(let {arm,fore,hand,s,shoulder} of arms){
+ for(let {arm,fore,hand,s} of arms){
   let a=bodyAt(arm.bind),b=grip.clone().addScaledVector(along,57*s),dir=b.clone().sub(a),distance=dir.length();dir.normalize()
   let pole=V(s*.89,-1,-.65).applyQuaternion(body);pole.addScaledVector(dir,-dir.dot(pole)).normalize()
   let elbow=a.clone().lerp(b,.49).addScaledVector(pole,Math.sqrt(Math.max(0,156**2-(distance*.5)**2)))
-  place(shoulder,a.clone().add(V(4*s,0,0).applyQuaternion(body)),body.clone().multiply(axis(Z,s*clamp((elbow.y-a.y+140)*.12,0,30))))
+
   arm.position.copy(a);orient(arm,elbow);fore.position.copy(elbow);orient(fore,b)
   arm.scale.y=elbow.distanceTo(a)/142;fore.scale.y=b.distanceTo(elbow)/167
   let q=Q().setFromUnitVectors(V(0,-1,0),dir)
@@ -364,12 +497,7 @@ function pose(t,mode='action',alternate=false){
   thigh.scale.y=a.distanceTo(mid)/291;shin.scale.y=b.distanceTo(mid)/202
   place(boot,b,axis(Y,s*13+hip*.3))
  }
- for(let {g,a} of skirts){
-  let p=g.bind.clone().sub(belt.bind).applyQuaternion(pelvis).add(belt.position)
-  let angle=a+hip*deg
-  let flare=(fire?1+22*Math.sin(pi*smooth(.46,1.89,t))+.07*stanceWidth(t):1)+sink*.12+Math.max(0,Math.cos(angle))*sink*.29
-  place(g,p,axis(Y,angle/deg).multiply(axis(X,-flare)).multiply(axis(Y,-a/deg)))
- }
+ fitArmor()
  if(fire)for(let g of parts){
   g.position.applyQuaternion(world);g.quaternion.premultiply(world)
  }
@@ -378,3 +506,22 @@ pose(-1)
 return {root,pose,parts,duration,blade,lengths,advance:t=>sample(t)[5],firePoint:(t,d)=>strike(clamp(t,0,lengths.fire),"fire").point(d)}
 }
 if(typeof module!=='undefined')module.exports=Vermilion
+// Cross sections from the back of the auricle over the helix into the concha.
+function sculptEar(mesh,P,head,side,x,y,z,h,w,skin){
+ const ring=(radius,depth,shift=0)=>Array.from({length:24},(_,i)=>{
+  const t=i*Math.PI/12,v=Math.cos(t),u=Math.sin(t)*(1+.20*v),a=u*radius+shift
+  return P(side*(x+depth-.56*w*a+1.9*v*radius),y-h*v*radius+(1-radius)*3,z+w*a+.35*depth-2*v*radius)
+ })
+ const sections=[ring(.02,-6),ring(.78,-4),ring(1,1),ring(.92,4),ring(.76,5),ring(.63,1.8),ring(.45,3,.09),ring(.28,.5,.28),ring(.01,0,.32)]
+ function band(from,to,material){
+  const indices=[]
+  for(let j=0;j<to-from;j++)for(let i=0;i<24;i++){
+   const a=j*24+i,b=j*24+(i+1)%24
+   indices.push(a,b,a+24,b,b+24,a+24)
+  }
+  if(side<0)indices.reverse()
+  mesh(head,material,sections.slice(from,to+1).flat(),indices)
+ }
+ band(0,4,skin);band(4,5,'earFold');band(5,6,skin);band(6,8,'earFold')
+}
+if(typeof module!=='undefined')module.exports.sculptEar=sculptEar

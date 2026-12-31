@@ -26,12 +26,13 @@ function batchArmor(g){
  }
 }
 async function loadAka(){
- const map=await new T.TextureLoader().loadAsync(isPirate?'pirate.png':'aka.png')
- map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const actor=isPirate?Mariner(T,map):Vermilion(T,map),unit=isPirate?.00188:.00184
+ const base=isPirate?'pirate':'aka',loader=new T.TextureLoader()
+ const [map,face]=await Promise.all(['.png','-face.png'].map(ext=>loader.loadAsync(base+ext)))
+ for(const tex of [map,face]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4}
+ const actor=isPirate?Mariner(T,map,face):Vermilion(T,map,face),unit=isPirate?.00188:.00184
  model=new T.Group();model.scale.setScalar(unit)
  model.userData.shade=group=>{
-  const copy=isPirate?Mariner(T,map):Vermilion(T,map)
+  const copy=isPirate?Mariner(T,map,face):Vermilion(T,map,face)
   copy.parts.forEach(batchArmor);group.add(copy.root)
   return (strike,t)=>{
    copy.pose(t,strike?(isPirate?'action':undefined):'ready')
@@ -50,11 +51,14 @@ async function loadAka(){
  const ribbon=bladeRibbon(T,actor,camera,canvas,ctx)
  const fire=isPirate?()=>{}:inferno(T,model,actor,unit)
  if(!r.isWebGLRenderer){
-  const c=document.createElement('canvas'),context=c.getContext('2d')
-  c.width=map.image.width;c.height=map.image.height
-  context.translate(0,c.height);context.scale(1,-1);context.drawImage(map.image,0,0)
-  const img=context.getImageData(0,0,c.width,c.height)
-  actor.root.traverse(o=>{if(o.isMesh){o.material.userData.fill=.5;if(o.material.map)o.material.userData.img=img}})
+  const images=new Map()
+  for(const tex of [map,face]){
+   const c=document.createElement('canvas'),context=c.getContext('2d')
+   c.width=tex.image.width;c.height=tex.image.height
+   context.translate(0,c.height);context.scale(1,-1);context.drawImage(tex.image,0,0)
+   images.set(tex,context.getImageData(0,0,c.width,c.height))
+  }
+  actor.root.traverse(o=>{if(o.isMesh){o.material.userData.fill=.5;if(o.material.map)o.material.userData.img=images.get(o.material.map)}})
  }else{
   actor.root.traverse(o=>{if(o.isMesh){
    const m=o.material;m.emissive.copy(m.color);m.emissiveMap=m.map;m.emissiveIntensity=.27

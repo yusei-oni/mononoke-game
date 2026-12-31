@@ -5,7 +5,7 @@ main>header section.purse{margin:0;justify-content:flex-end}
 #homeMenuOpen{width:44px;height:44px;padding:9px;background:#122b3d;color:#ffdb9a;border:1px solid #d5ac6b88;border-radius:10px;display:grid;place-items:center;cursor:pointer}
 #homeMenuOpen svg{width:24px;height:24px;stroke-width:2}
 #homeMenuOpen:hover,#homeMenuOpen:focus-visible{background:#224558;border-color:#ffdb9a}
-:is(#homeMenu,#updateHistory,#records){width:min(91vw,460px);max-height:85dvh;--inset:16px;font:14px/1.65 system-ui}
+:is(#homeMenu,#updateHistory,#records,#credits){width:min(91vw,460px);max-height:85dvh;--inset:16px;font:14px/1.65 system-ui}
 #homeMenu{position:fixed;inset:max(16px, env(safe-area-inset-top)) max(4.5vw,env(safe-area-inset-right)) auto auto;margin:0;width:min(91vw,370px)}
 @media(min-width:1253px){#homeMenu{right:calc((100vw - 1140px)/2)}}
 #homeMenu .menuItem{display:flex;align-items:center;gap:13px;width:100%;min-height:57px;text-align:left;padding:11px 13px;text-decoration:none;white-space:normal}
@@ -48,3 +48,8 @@ html.dialogOpen{overflow:hidden;overscroll-behavior:none}
 .recordPick{display:grid;grid-template-columns:1.25fr 1fr;gap:7px;margin-top:10px}
 .recordPick select{min-width:0;width:100%;background:#112637;color:#e1f4ff;border:1px solid #62829b;border-radius:8px;padding:9px 4px;font:13px system-ui;min-height:42px;color-scheme:dark}
 .recordPick select:disabled{opacity:.65}
+
+#credits h3{color:#ffdf98;font-size:15px;margin:16px 0 4px}
+#credits .menuNote{margin:4px 0 12px;overflow-wrap:anywhere}
+#credits a{color:#abebfc;text-underline-offset:3px;line-height:2}
+#credits .dialogTitle{font-size:clamp(15px,4.6vw,20px)}

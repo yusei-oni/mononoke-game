@@ -226,8 +226,11 @@ const Forge=(()=>{
  const group=b=>[3*b,3*b+1,3*b+2]
  const cost=i=>gear[i].cost
  const affordable=(i,p)=>p.coins>=gear[i].fee&&cost(i).every(([id,n])=>p.bag[id]>=n)
+ // Ver.1.5.0 introduced records after Medusa. Never extend this exemption to new bosses.
+ const legacyBossCount=5
+ const hasLegacyAccess=(p,b)=>p.legacyAccess&&b>=0&&b<legacyBossCount
  function unlockHint(p,b,mode){
-  if(p.legacyAccess||(!b&&!mode))return ''
+  if(hasLegacyAccess(p,b)||(!b&&!mode))return ''
   const prev=mode?b:b-1,required=mode?mode-1:0
   return p.wins[prev][required]?'':bosses[prev]+'の'+(required?'HARD':'NORMAL')+'をクリアすると解放'
  }
@@ -238,13 +241,15 @@ const Forge=(()=>{
   save(p)
   return true
  }
+ const fightMillis=fight=>Math.max(1,Math.round(fight.seconds*1000))
+ const fightTime=fight=>(fightMillis(fight)/1000).toFixed(3)+'秒'
  function recordFight(p,b,m,h,fight,won){
   const r=p.records[b][m]
   if(!won)r.losses++
   if(!fight)return
   r.damage+=fight.damage
   r.just+=fight.just
-  const value=Math.max(1,Math.round(fight.seconds*1000))
+  const value=fightMillis(fight)
   const peak=fight.peak>(r.strongest?.value??0)
   const fast=won&&(!r.fastest||value<r.fastest.value)
   if(peak)r.strongest={value:fight.peak,h}
@@ -259,11 +264,13 @@ const Forge=(()=>{
   if(!fight){box.innerHTML='';return}
   const row=(label,value,best)=>'<div><dt>'+label+'</dt><dd>'+value+(best?'<strong>自己ベスト更新</strong>':'')+'</dd></div>'
   box.innerHTML='<h2>今回の戦績</h2><p>'+bosses[b]+'　'+['NORMAL','HARD','VERY HARD'][m]+(won&&!fight.hurt?'　ノーダメージ討伐':'')+'</p><dl>'+
-   row(won?'討伐タイム':'戦闘時間',(Math.max(1,Math.round(fight.seconds*1000))/1000).toFixed(3)+'秒',updates?.fast)+
+   row(won?'討伐タイム':'戦闘時間',fightTime(fight),updates?.fast)+
    row('一撃の最大ダメージ',quantity(fight.peak),updates?.peak)+
    row('総与ダメージ',quantity(fight.damage))+row(fight.guard?'ジャストガード':'ジャスト回避',quantity(fight.just,'回'))+'</dl>'
  }
  function defeat(b,h,m,fight){
+  const share=document.getElementById('shareVictory')
+  if(share){share.hidden=true;share.removeAttribute('href')}
   let updates
   try{
    const p=read()
@@ -289,6 +296,17 @@ const Forge=(()=>{
   }catch{return {drops,p:null}}
  }
  function result(b,h,hp,maxHP,mode=0,fight){
+  const share=document.getElementById('shareVictory')
+  if(share){
+   const lines=[heroName(h)+'で'+bosses[b]+' '+Levels.modes[mode]+'に勝利した！']
+   if(fight){
+    lines.push('討伐タイム：'+fightTime(fight))
+    if(!fight.hurt)lines.push('ノーダメージ討伐達成！')
+   }
+   lines.push('','#もののけ討伐隊','https://chidori-ken.workspace-867577.chatgpt.site/')
+   share.href='https://x.com/intent/tweet?text='+encodeURIComponent(lines.join('\n'))
+   share.hidden=false
+  }
   const base=rewardBase(b,mode)
   // Round the HARD bonus first to keep the entire VERY HARD payout exactly 4x.
   const factor=mode===2?veryHardFactor:1
@@ -419,5 +437,5 @@ const Forge=(()=>{
    open();url.searchParams.delete('forge');url.searchParams.delete('hero');history.replaceState(null,'',url)
   }else draw()
  }
- return {baseCT,bosses,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,summonable,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
+ return {baseCT,bosses,hasLegacyAccess,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,summonable,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
 })()

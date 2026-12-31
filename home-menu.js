@@ -24,12 +24,15 @@
   menu.close();showRecords()
  }
  records.addEventListener('close',()=>trigger.focus({preventScroll:true}))
+ const credits=$('credits'),showCredits=GameUI.bind(credits,$('creditsClose'),{backdrop:true})
+ $('creditsOpen').onclick=()=>{menu.close();showCredits()}
+ credits.addEventListener('close',()=>trigger.focus({preventScroll:true}))
  const showHistory=GameUI.bind(history,$('updatesClose'),{backdrop:true,scroll:$('releaseList')})
  $('updatesOpen').onclick=()=>{menu.close();showHistory()}
  $('passOpen').addEventListener('click',()=>menu.close(),true)
  history.addEventListener('close',()=>trigger.focus({preventScroll:true}))
  $('transfer').addEventListener('close',()=>trigger.focus({preventScroll:true}))
- menu.addEventListener('close',()=>{if(!records.open&&!history.open&&!$('transfer').open)trigger.focus({preventScroll:true})})
+ menu.addEventListener('close',()=>{if(!credits.open&&!records.open&&!history.open&&!$('transfer').open)trigger.focus({preventScroll:true})})
 })()
 
 // Lock once across dialog switches, including mobile browsers with viewport scrolling.

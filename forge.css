@@ -131,6 +131,9 @@ section.purse{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;marg
 #over .resultActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 #over .resultActions>*{display:grid;place-items:center;margin:0;padding:13px 3px;font-weight:bold}
 #over .resultActions a{background:#254158;border:1px solid #567088}
+#over #shareVictory{grid-column:1/-1;background:#080d12;border:1px solid #647582;color:white;text-decoration:none;padding:10px 3px}
+#over #shareVictory[hidden]{display:none}
+#over #shareVictory:is(:hover,:focus-visible){background:#192634;border-color:#abebfc}
 .lootTile .lootGrade,.recipe .req small{color:var(--ink)}
 .recipe .req small{font:bold 10px system-ui;margin:0;padding:1px 3px}
 #over .wonItems{display:flex;justify-content:center;flex-wrap:wrap;gap:7px}
