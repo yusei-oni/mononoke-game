@@ -68,15 +68,15 @@ function katanaFrame(M,cache,clip,t){
  }
  return P
 }
-function katanaTrail({model,s,camera,ctx,innerWidth,innerHeight,dist,wire,clip,time,cache,tip,base,isSui,inDojo,shadow,enabled},p){
+function katanaTrail({model,s,camera,ctx,innerWidth,innerHeight,dist,wire,clip,time,cache,tip,base,isSui,inDojo,shadow,enabled,overlay=false},p){
 function project(pt){
  let p=pt.clone().multiplyScalar(s).applyMatrix4(model.matrixWorld).project(camera)
  return [(p.x+1)*innerWidth*.5,(1-p.y)*innerHeight*.5,p.z]
 }
 function streak(p){
- ctx.clearRect(0,0,innerWidth,innerHeight)
+ if(!overlay)ctx.clearRect(0,0,innerWidth,innerHeight)
  let root=p.Root.p,xy=project(root),w=innerHeight/(dist*.2102)*.67
- shadow.style.cssText='left:'+xy[0]+'px;top:'+xy[1]+'px;width:'+w+'px;height:'+w*.115+'px'
+ if(shadow)shadow.style.cssText='left:'+xy[0]+'px;top:'+xy[1]+'px;width:'+w+'px;height:'+w*.115+'px'
  if(wire||clip>=10||clip<5||!enabled)return
  let strike=clip===8,span=strike?.113:.082
  let cuts=clip===8&&isSui?[.56]:clip===8?[.416,.766,1.09,1.56,2.02]:[14/60,40/60,70/60]
@@ -109,4 +109,37 @@ function streak(p){
  ctx.restore()
 }
  streak(p)
+}
+
+// Each actor owns its blend history, even when two seats use the same hero.
+function katanaAnimator(T,M,model,meshes,cache){
+ const s=M.S
+ let lastPose,fromPose,lastOrigin,fromOrigin
+ function change(i,keep){
+  fromPose=keep?lastPose:null;fromOrigin=lastOrigin
+  cache[i]??=M.sample(i===10?12:i)
+ }
+ function draw(clip,time){
+  let p=katanaFrame(M,cache,clip,time)
+  const blendLength=clip===9?.09:clip===1?.055:.13
+  if(fromPose&&time<blendLength){
+   let u=time/blendLength;u=u*u*(3-2*u)
+   const rootBeforeBlend=p.Root.p.clone()
+   for(let n in p){
+    let r=fromPose[n].r.clone().slerp(p[n].r,u)
+    let target=p[n].p.clone().sub(rootBeforeBlend)
+    let v=fromPose[n].p.clone().sub(fromOrigin).lerp(target,u)
+    let o=v.clone().sub(M.rest[n].clone().applyQuaternion(r))
+    p[n]={r,p:v,o,point:a=>a.clone().applyQuaternion(r).add(o)}
+   }
+  }else fromPose=null
+  lastPose=p
+  let mat=M.matrices(p)
+  for(let m of meshes){((clip<=4||clip===11)&&m.sheathed||m.skin)(mat,m.a.array);m.a.needsUpdate=true}
+  lastOrigin=fromPose?new T.Vector3():p.Root.p.clone()
+  model.position.copy(lastOrigin).multiplyScalar(-s).applyQuaternion(model.quaternion)
+  model.updateWorldMatrix(true,true)
+  return p
+ }
+ return {change,draw,get pose(){return lastPose}}
 }

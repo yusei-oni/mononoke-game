@@ -68,16 +68,21 @@ async function loadAka(){
   scene.add(key,new T.HemisphereLight(0xfff8ef,0xc8c2dd,trainScene()?.55:1.75))
  }
  function trainScene(){return location.search.includes('boss=train')}
+ akaActor=armoredAnimator(actor,model,isPirate,fire,ribbon)
+ clip=10;time=0;akaActor.draw(10,0);$('msg').hidden=true;resize();requestAnimationFrame(frame)
+}
+
+function armoredAnimator(actor,model,isPirate,fire,ribbon,overlay=false){
  let returningFire=false,previous=null,alternate=false,runOffset=0
- akaActor={
-  change(i,blend){
-   returningFire=isPirate&&i===9&&clip===1
+ return {
+  change(i,blend,previousClip=clip){
+   returningFire=isPirate&&i===9&&previousClip===1
    if(!isPirate&&i===1)alternate=actor.root.getObjectByName('Boot-1').position.z>actor.root.getObjectByName('Boot1').position.z
-   if(i===11)runOffset=clip===1?(alternate?3:18)/36:0
+   if(i===11)runOffset=previousClip===1?(alternate?3:18)/36:0
    previous=blend?actor.parts.map(g=>[g.position.clone(),g.quaternion.clone(),g.scale.clone()]):null
   },
   draw(i,t){
-   ctx.clearRect(0,0,innerWidth,innerHeight)
+   if(!overlay)ctx.clearRect(0,0,innerWidth,innerHeight)
    actor.root.position.set(0,0,0)
    if(returningFire)actor.pose(t-1.01,"riposte")
    else if(isPirate)actor.pose(t,({1:'parry',8:'skill',9:'action',11:'run'})[i]||'ready')
@@ -96,13 +101,12 @@ async function loadAka(){
     if(u===1)previous=null
    }
    fire(i===8?t:-1)
-   model.updateMatrixWorld()
+   model.updateWorldMatrix(true,true)
    ribbon(i===9?t:-1)
    if(isPirate){
     const v=actor.gun.localToWorld(new T.Vector3(7,-109,0))
-    akaActor.muzzle=v
+    this.muzzle=v
    }
   }
  }
- clip=10;time=0;akaActor.draw(10,0);$('msg').hidden=true;resize();requestAnimationFrame(frame)
 }

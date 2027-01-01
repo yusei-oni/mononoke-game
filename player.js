@@ -2,6 +2,7 @@ const M=ChidoriMotion(T,isSui),stage=$('stage'),fx=$('fx'),ctx=fx.getContext('2d
 let clip=10,time=0,playing=false,cache=[],meshes=[],tip,base
 function prepare({list,grip}){
  model.userData.readFeet=(right,left)=>{
+  const lastPose=katanaActor?.pose
   if(!lastPose)return false
   right.copy(lastPose['Foot.R'].p).multiplyScalar(s).applyMatrix4(model.matrixWorld)
   left.copy(lastPose['Foot.L'].p).multiplyScalar(s).applyMatrix4(model.matrixWorld)
@@ -22,14 +23,14 @@ function prepare({list,grip}){
    group.position.copy(p.Root.p).multiplyScalar(-s)
   }
  }
+ katanaActor=katanaAnimator(T,M,model,meshes,cache)
  select(clip)
 }
-let lastPose,fromPose,lastOrigin,fromOrigin
+let katanaActor
 function select(i,keep=false){
  if(!model)return
  if(typeof akaActor!=="undefined"&&akaActor){akaActor.change(i,keep);clip=i;time=0;return}
- fromPose=keep?lastPose:null;fromOrigin=lastOrigin;clip=i;time=0
- if(!cache[i])cache[i]=M.sample(i===10?12:i)
+ katanaActor.change(i,keep);clip=i;time=0
 }
 function frameAt(t){return katanaFrame(M,cache,clip,t)}
 function streak(p){
@@ -37,25 +38,7 @@ function streak(p){
 }
 function animate(dt){
  if(typeof akaActor!=="undefined"&&akaActor){akaActor.draw(clip,time);return}
- let p=frameAt(time)
- const blendLength=clip===9?.09:clip===1?.055:.13
- if(fromPose&&time<blendLength){
-  let u=time/blendLength;u=u*u*(3-2*u)
-  const rootBeforeBlend=p.Root.p.clone()
-  for(let n in p){
-   let r=fromPose[n].r.clone().slerp(p[n].r,u)
-   let target=p[n].p.clone().sub(rootBeforeBlend)
-   let v=fromPose[n].p.clone().sub(fromOrigin).lerp(target,u)
-   let o=v.clone().sub(M.rest[n].clone().applyQuaternion(r))
-   p[n]={r,p:v,o,point:a=>a.clone().applyQuaternion(r).add(o)}
-  }
- }else fromPose=null
- lastPose=p
- let mat=M.matrices(p)
- for(let m of meshes){((clip<=4||clip===11)&&m.sheathed||m.skin)(mat,m.a.array);m.a.needsUpdate=true}
- lastOrigin=fromPose?new T.Vector3():p.Root.p.clone()
- model.position.copy(lastOrigin).multiplyScalar(-s).applyQuaternion(model.quaternion)
- model.updateMatrixWorld()
+ const p=katanaActor.draw(clip,time)
  streak(p)
 }
-if(inDojo)load().catch(e=>{$('msg').textContent='モデルを読み込めませんでした';console.error(e)})
+if(inDojo)load().catch(e=>{window.frameElement?.duelRoom?.fail(e);$('msg').textContent='モデルを読み込めませんでした';console.error(e)})

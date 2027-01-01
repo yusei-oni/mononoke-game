@@ -18,19 +18,7 @@ async function loadKasumi(){
   return true
  }
  prepareTexturedHero()
- akaActor={
-  change(i){if(i===10)motion.reset()},
-  draw(i,t){
-   ctx.clearRect(0,0,innerWidth,innerHeight)
-   const state=this.battle
-   if(i===10){
-    motion.frame(1,t)
-   }else{
-    motion.frame(i===11?3:i===1?4:i===9?8:9,i===1?t+.18:t,state)
-   }
-   model.updateMatrixWorld()
-  }
- }
+ akaActor=kasumiAnimator(motion,model)
  clip=10;time=0;akaActor.draw(10,0);$('msg').hidden=true;resize();requestAnimationFrame(frame)
 }
 
@@ -58,5 +46,21 @@ function prepareTexturedHero(){
    }
    mat.userData.img=images.get(mat.map)
   })
+ }
+}
+
+function kasumiAnimator(motion,model,overlay=false){
+ return {
+  change(i){if(i===10)motion.reset()},
+  draw(i,t){
+   if(!overlay)ctx.clearRect(0,0,innerWidth,innerHeight)
+   const state=this.battle
+   if(i===10){
+    motion.frame(1,t)
+   }else{
+    motion.frame(i===11?3:i===1?4:i===9?8:9,i===1?t+.18:t,state)
+   }
+   model.updateWorldMatrix(true,true)
+  }
  }
 }

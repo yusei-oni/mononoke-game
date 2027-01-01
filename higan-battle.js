@@ -24,15 +24,19 @@ async function loadHigan(){
  }
  actor.pose(0,'ready',true)
  prepareTexturedHero()
- akaActor={
+ akaActor=higanAnimator(actor,model)
+ clip=10;time=0;akaActor.draw(10,0);$('msg').hidden=true;resize();requestAnimationFrame(frame)
+}
+
+function higanAnimator(actor,model,overlay=false){
+ return {
   justAge:-1,
   change(){},
   draw(i,t){
-   ctx.clearRect(0,0,innerWidth,innerHeight)
+   if(!overlay)ctx.clearRect(0,0,innerWidth,innerHeight)
    const id=i===11?'glide':i===1?'dodge':i===9?'strike':i===8?(this.skillId??'skill0'):'ready'
    actor.pose(i===1?t*.92/.52:t,id,true,this)
-   model.updateMatrixWorld()
+   model.updateWorldMatrix(true,true)
   }
  }
- clip=10;time=0;akaActor.draw(10,0);$('msg').hidden=true;resize();requestAnimationFrame(frame)
 }

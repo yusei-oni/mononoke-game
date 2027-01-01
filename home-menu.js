@@ -32,7 +32,7 @@
  $('passOpen').addEventListener('click',()=>menu.close(),true)
  history.addEventListener('close',()=>trigger.focus({preventScroll:true}))
  $('transfer').addEventListener('close',()=>trigger.focus({preventScroll:true}))
- menu.addEventListener('close',()=>{if(!credits.open&&!records.open&&!history.open&&!$('transfer').open)trigger.focus({preventScroll:true})})
+ menu.addEventListener('close',()=>{if(!$('coop-namePanel')?.open&&!credits.open&&!records.open&&!history.open&&!$('transfer').open)trigger.focus({preventScroll:true})})
 })()
 
 // Lock once across dialog switches, including mobile browsers with viewport scrolling.

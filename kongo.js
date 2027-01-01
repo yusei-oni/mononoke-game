@@ -332,7 +332,7 @@ function kongoMotion(T,model){
    place(P['cloth'+s],base,rot(.25+.18*hit+.1*load+.0007*s*stride,yaw*.27,s*.055),waist)
    place(P['skirt'+s],base,rot(-.15-(l?.25:.05)-.17*plant+.001*s*stride,yaw*.28,s*.24),waist)
   }
-  return {tip,shaft,charge,skill,defending:id==='braceWalk'||(guard&&t<1.78)}
+  return {tip,shaft,charge,skill,only,defending:id==='braceWalk'||(guard&&t<1.78)}
  }
  return {sample,reset(active){
   for(const o of body.children){
@@ -465,13 +465,61 @@ function sculptGuardian(T,nio){
   nio.add(new T.Mesh(geo,mat))
  }
 }
-function kongoEffects(T,stage,model){
+function kongoEffects(T,stage,model,rig){
  const {sin,cos,PI}=Math
  const fx=new T.Group();stage.scene.add(fx)
  const amber=0xffb528,white=0xfff8cf
  function mesh(parent,geo,color,opacity=1){
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity===1,side:T.DoubleSide}))
   parent.add(m);return m
+ }
+ // Cache actual spear-tip poses, so the light follows each thrust during
+ // hit stop, skipped frames and backwards seeking in the viewer.
+ const paths=kongoHits.map((hit,i)=>{
+  const start=hit-[.16,.19,.17,.18,.21][i],end=hit+(i===4?.14:.06)
+  const points=Array.from({length:17},(_,j)=>rig.sample('combo',start+(end-start)*j/16,i).tip)
+  return {start,end,points}
+ })
+ rig.reset(true)
+ const trail=new T.Group();trail.name='SpearTrail';fx.add(trail)
+ const glint=mesh(trail,new T.OctahedronGeometry(1),white,.95)
+ const strips=[0xffac0c,0xffed78].map((color,i)=>{
+  const geo=new T.BufferGeometry(),indices=[]
+  for(let j=0;j<16;j++)for(let side=0;side<4;side++){
+   const a=4*j+side,b=4*j+(side+1)%4
+   indices.push(a,b,a+4,b,b+4,a+4)
+  }
+  geo.setIndex(indices)
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(17*4*3),3))
+  const o=mesh(trail,geo,color,.5)
+  o.renderOrder=2+i;o.frustumCulled=false
+  return o
+ })
+ const point=new T.Vector3()
+ function spearTrail(id,t,state){
+  const span=.22
+  const index=id==='combo'?paths.findIndex(({start,end},i)=>
+   (state.only<0||state.only===i)&&t>start&&t<end+span):-1
+  trail.visible=index>=0
+  if(!trail.visible)return
+  const {start,end,points}=paths[index]
+  const fade=Math.min(1,(t-start)/.065,1-(t-end)/span)
+  const first=Math.max(start,t-span),last=Math.min(t,end)
+  glint.position.copy(state.tip);glint.quaternion.copy(state.shaft)
+  glint.scale.set(27,62,27).multiplyScalar(fade*(index===4?1.45:1))
+  strips.forEach((o,i)=>{
+   const pos=o.geometry.attributes.position
+   for(let j=0;j<=16;j++){
+    const u=j/16,k=(first+(last-first)*u-start)/(end-start)*16,n=Math.min(15,Math.floor(k))
+    point.copy(points[n]).lerp(points[n+1],k-n)
+    if(j===16)point.copy(state.tip)
+    const r=(i?10:34)*u*fade*(index===4?1.4:1)
+    const {x,y,z}=point
+    pos.setXYZ(j*4,x-r,y,z);pos.setXYZ(j*4+1,x,y+r,z)
+    pos.setXYZ(j*4+2,x+r,y,z);pos.setXYZ(j*4+3,x,y-r,z)
+   }
+   pos.needsUpdate=true;o.material.opacity=(i?.96:.49)*fade
+  })
  }
  const ring=mesh(fx,new T.TorusGeometry(1,.021,5,64),amber)
  ring.rotation.x=Math.PI/2
@@ -604,6 +652,7 @@ function kongoEffects(T,stage,model){
  return (id,t,state)=>{
   fx.visible=!!state
   if(!state)return
+  spearTrail(id,t,state)
   const {skill,tip,shaft,charge}=state
   const p=state.lance
   const range=p?p.range/model.root.scale.x:1640

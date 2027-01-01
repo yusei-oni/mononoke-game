@@ -187,10 +187,10 @@ window.battleAudio=(()=>{
   level.gain.setTargetAtTime(0,audio.currentTime,time/4)
   source.stop(audio.currentTime+time)
  }
- function musicControls(){
+ function musicControls(stage){
   const toggle=document.getElementById('bgm')
   if(!toggle||!window.location)return
-  track=new URLSearchParams(window.location.search).get('boss')
+  track=stage||new URLSearchParams(window.location.search).get('boss')
   if(track==='medusa')track='serpents'
   if(!['oni','train','wolf','serpents','kagerou'].includes(track))track='dragon'
   prepare(track)
@@ -216,15 +216,15 @@ window.battleAudio=(()=>{
   })
   window.addEventListener('pagehide',()=>{if(current)current.level.gain.value=0})
  }
- function bind(){
+ function bind(stage){
   unlock()
   // The home screen unlocks audio before launch.js switches the URL to battle.
-  const boss=new URLSearchParams(window.location?.search).get('boss')
+  const boss=stage||new URLSearchParams(window.location?.search).get('boss')
   if(boss==='train')loadEffects(['whistle','door'])
   if(!['train','kagerou','oni'].includes(boss))loadEffects(['roar'])
   if(boss==='medusa')loadEffects(['meisaRise','meisaCurse','meisaFall'])
-  if(typeof isKasumi!=='undefined'&&isKasumi)loadEffects(['warpOut','warpIn'])
-  musicControls()
+  if(stage==='oni'||typeof isKasumi!=='undefined'&&isKasumi)loadEffects(['warpOut','warpIn'])
+  musicControls(stage)
   const button=document.getElementById('sfx')
   function label(){
    button.textContent=enabled?'音入':'音切';button.setAttribute('aria-pressed',String(enabled))

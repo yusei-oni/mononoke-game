@@ -9,6 +9,10 @@
 
    return
   }
+  if(window.coopLobby){
+   window.coopLobby.choose()
+   return
+  }
   if(busy)return
   busy=true
   const dest=e.currentTarget.href
@@ -28,6 +32,7 @@
    window.scrollTo(0,0)
    for(const original of scripts){
     const src=original.getAttribute('src')
+    if(src==='coop-fight.js'&&typeof partySync==='function')continue
     if(src==='levels.js'||src==='forge.js'||src==='sound.js')continue
     const script=document.createElement('script')
     if(src){

@@ -4,6 +4,7 @@ const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
 let model
 async function load(){
  await dojoReady
+ if(dojo?.mountAlly)await dojo.mountAlly()
  if(new URLSearchParams(location.search).get('boss')==='kagerou')await prepareHall(T,r)
  if(typeof isKongo!=='undefined'&&isKongo)return loadKongo()
  if(typeof isHigan!=='undefined'&&isHigan)return loadHigan()

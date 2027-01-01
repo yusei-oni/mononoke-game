@@ -1,11 +1,123 @@
+// Both screens supply DOM nodes and consume the same axes and actions.
+const battleKeys={KeyJ:'hit',Space:'hit',ShiftLeft:'evade',ShiftRight:'evade',KeyE:'tech'}
+function bindBattleControls({surface,pad,knob,buttons,move,press,cancel,intro,floating=false}){
+ const keys=new Set(),sources=new Map(),cleanup=[]
+ let pointer=null,cx,cy,width,dx=0,dz=0
+ function axes(){
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
+  const x=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')
+  const z=dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp')
+  const scale=Math.max(1,Math.hypot(x,z))
+  move(x/scale,z/scale)
+ }
+ function action(id,source,on){
+  const was=sources.has(id)
+  if(on){
+   if(!was)sources.set(id,new Set())
+   sources.get(id).add(source)
+  }else{
+   if(!sources.get(id)?.delete(source))return
+   if(!sources.get(id).size)sources.delete(id)
+  }
+  if(was!==sources.has(id))press(id,on)
+ }
+ function bind(node,event,fn){
+  const prop='on'+event
+  node[prop]=fn
+  cleanup.push(()=>{if(node[prop]===fn)node[prop]=null})
+ }
+ function listen(node,event,fn,opts){
+  node.addEventListener(event,fn,opts)
+  cleanup.push(()=>node.removeEventListener(event,fn,opts))
+ }
+ for(const node of new Set([surface,pad,...Object.values(buttons)])){
+  listen(node,'touchend',e=>{if(e.cancelable&&!(floating&&node===surface&&e.target.closest('a,button')))e.preventDefault()},{passive:false})
+ }
+ for(const [id,button] of Object.entries(buttons)){
+  bind(button,'pointerdown',e=>{
+   e.preventDefault();button.setPointerCapture(e.pointerId);action(id,e.pointerId,true)
+  })
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+   bind(button,event,e=>action(id,e.pointerId,false))
+  bind(button,'contextmenu',e=>e.preventDefault())
+ }
+ bind(window,'keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey)return
+  if(intro?.()){e.preventDefault();return}
+  const id=battleKeys[e.code]
+  if(id||e.code.startsWith('Arrow'))e.preventDefault()
+  if(e.repeat)return
+  keys.add(e.code);axes()
+  if(id)action(id,e.code,true)
+ })
+ bind(window,'keyup',e=>{
+  keys.delete(e.code);axes()
+  if(battleKeys[e.code])action(battleKeys[e.code],e.code,false)
+ })
+ const target=floating?surface:pad
+ function drag(e){
+  if(pointer!==e.pointerId)return
+  const x=e.clientX-cx,z=e.clientY-cy,k=Math.max(width*.39,Math.hypot(x,z),1)
+  dx=x/k;dz=z/k
+  knob.style.transform='translate('+dx*width*.33+'px,'+dz*width*.33+'px)'
+  axes()
+ }
+ function release(){
+  pointer=null;dx=dz=0;knob.style.transform=''
+  if(floating)pad.hidden=true
+  axes()
+ }
+ bind(target,'pointerdown',e=>{
+  if(pointer!==null||e.target.closest('a,button'))return
+  e.preventDefault();pointer=e.pointerId;target.setPointerCapture(pointer)
+  if(floating){
+   pad.style.left=e.clientX+'px';pad.style.top=e.clientY+'px';pad.hidden=false
+  }
+  const r=pad.getBoundingClientRect()
+  width=r.width;cx=r.left+width/2;cy=r.top+r.height/2
+  drag(e)
+ })
+ bind(target,'pointermove',drag)
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])
+  bind(target,event,e=>{if(e.pointerId===pointer)release()})
+ function reset(){
+  keys.clear();sources.clear();release()
+ }
+ function blur(){reset();cancel()}
+ listen(window,'blur',blur)
+ listen(document,'visibilitychange',blur)
+ return {reset,dispose(){blur();for(const fn of cleanup)fn()}}
+}
+const oniReach=Object.freeze({sweep:2.65,halfAngle:Math.acos(.16),jump:3.9,width:1.06})
 let dojo
-const dojoReady=typeof Levels==='undefined'?null:Levels.ready.then(()=>{if(inDojo){
- const requested=typeof isKongo!=='undefined'&&isKongo?'kongo':typeof isHigan!=='undefined'&&isHigan?'higan':typeof isKasumi!=='undefined'&&isKasumi?'kasumi':isPirate?'pirate':isAka?'aka':isSui?'sui':'chidori'
+const dojoReady=typeof inDojo==='undefined'||typeof Levels==='undefined'?null:Levels.ready.then(()=>{if(inDojo){
+ const requested=selectedHero()
  if(!Forge.read().heroes.includes(requested)){location.replace('./');return}
+ const room=window.frameElement?.duelRoom
+ if(room){
+  dojo=createDuel({party:room.members.map(p=>p.id),seat:room.seat,room})
+  return
+ }
  dojo=createDuel()
 }})
-if(inDojo&&!dojoReady)dojo=createDuel()
-function createDuel(){
+if(typeof inDojo!=='undefined'&&inDojo&&!dojoReady)dojo=createDuel()
+function selectedHero(){
+ return typeof isKongo!=='undefined'&&isKongo?'kongo':typeof isHigan!=='undefined'&&isHigan?'higan':typeof isKasumi!=='undefined'&&isKasumi?'kasumi':isPirate?'pirate':typeof isAka!=='undefined'&&isAka?'aka':typeof isSui!=='undefined'&&isSui?'sui':'chidori'
+}
+function createDuel({companions=[],multiplayer=false,party=null,seat=0,encounter=null,room=null}={}){
+ // One authority for the arena, timers, admission and outcome. Only the
+ // active screen owns keyboard listeners, camera, HUD and the solo renderer.
+ const players=[],solo=!party&&!multiplayer&&!companions.length
+ // Remote seats are targeting data only. Never simulate their inputs or contacts.
+ const spawn=i=>party.length===2?(i?1.25:-1.25):party.length===3?[0,-1.85,1.85][i]:[-.85,.85,-2.55,2.55][i]
+ const targets=party?party.map((_,i)=>({x:spawn(i),z:0,hp:encounter?.players[i].hp??1})):players
+ let clock=0,enemy,sn,mirrorState,embers=[],admitted,result='',finale=null
+ function drawLocalPose(id,seconds){
+  clip=id;time=seconds
+  animate(0)
+ }
+ function createPlayer({hero,stats,local=false,motion=null,primary=local}){
+
 // Constructors stay lazy: the selected stage is mounted only after admission.
 // The same view renders the entrance, combat and defeat sequences.
 const stageCatalog={
@@ -72,38 +184,51 @@ function drawStage(angle,t,walking=false){
  alignPlayerShadow(playerShadow)
  return stageView.actor?.(enemy,x,z,t,walking)
 }
-const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),stick=$('stick'),knob=$('knob'),keys=new Set()
-let facing=pi,x=0,z=0,heading=pi,dx=0,dz=0,joy=null,holding=false,request='',stageNo=0,ready=false,clock=0,stop=0,hits=0,damage=0,expires=0,particles=[],W,H,F,D
-const requestedStage=new URLSearchParams(location.search).get('boss')
+const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),stick=local&&$('stick'),knob=local&&$('knob')
+let facing=pi,x=0,z=0,heading=pi,dx=0,dz=0,controls=null,holding=false,request='',stageNo=0,ready=false,stop=0,hits=0,damage=0,expires=0,particles=[],W,H,F,D
+const requestedStage=encounter?.id??new URLSearchParams(location.search).get('boss')
 const bossId=Object.prototype.hasOwnProperty.call(stageCatalog,requestedStage)?requestedStage:'dragon'
 const arenaSpec=stageCatalog[bossId],bossIndex=arenaSpec.index
 const mirror=bossId==='kagerou',train=bossId==='train',wolf=bossId==='wolf',medusa=bossId==='medusa',dragon=bossId==='dragon'
-const ranged=typeof isSui!=='undefined'&&isSui,waves=[]
-const heavyHero=typeof isAka!=='undefined'&&isAka
-const kongo=typeof isKongo!=='undefined'&&isKongo
-const higan=typeof isHigan!=='undefined'&&isHigan
-const kasumi=typeof isKasumi!=='undefined'&&isKasumi
-const pirate=isPirate
+const ranged=hero==='sui',heavyHero=hero==='aka',kongo=hero==='kongo',higan=hero==='higan',kasumi=hero==='kasumi',pirate=hero==='pirate'
+const waves=[]
+let clip=10,time=0
+// The screen's renderer is loaded asynchronously. Other players sample
+// their own motion data without selecting clips on the local model.
+const samples=[]
+function playerMotion(){return local?M:(motion??=ChidoriMotion(T,ranged))}
+function rootAt(t){
+ if(local)return frameAt(t).Root.p
+ return katanaFrame(playerMotion(),samples,clip,t).Root.p
+}
+function startSlow(duration){if(solo)slow=duration}
 let riposte=false
 // A released tap still authorizes one follow-up. Allow a late tap during recovery.
 let nextHit=false,resumeStage=0,resumeUntil=0
-const cuts=kongo?kongoHits:higan?higanTiming.cuts:kasumi?[.21,.43,.65,.87,1.13]:pirate?[.44,1.055,1.76,2.14]:heavyHero?[.872,1.696,2.91]:[14/60,40/60,70/60]
+function attackPattern(id){
+ const kongo=id==='kongo',higan=id==='higan',kasumi=id==='kasumi',pirate=id==='pirate',heavyHero=id==='aka'
+ const cuts=kongo?kongoHits:higan?higanTiming.cuts:kasumi?[.21,.43,.65,.87,1.13]:pirate?[.44,1.055,1.76,2.14]:heavyHero?[.872,1.696,2.91]:[14/60,40/60,70/60]
+ return {cuts,kongo,pirate,ranged:id==='sui'}
+}
+const {cuts}=attackPattern(hero)
 const chainEnd=kongo?kongoEdges.slice(1,-1):higan?higanTiming.chain:kasumi?[.32,.54,.76,.99]:pirate?[.59,1.26,1.96]:heavyHero?[1.22,2.1]:[29/60,54/60]
 const skillHits=kongo?[kongoTempo.impact]:higan?[higanTiming.skills[0].hit]:heavyHero?[.688,.856,1.016,1.175,1.345,1.53,1.73]:[.416,.766,1.09,1.56,2.02]
-const hero=kongo?'kongo':higan?'higan':kasumi?'kasumi':pirate?'pirate':heavyHero?'aka':ranged?'sui':'chidori'
 const balanced=typeof Levels!=='undefined'
-const mode=balanced?Math.max(0,['normal','hard','very-hard'].indexOf(new URLSearchParams(window.location.search).get('mode'))):0
+const mode=encounter?.mode??(balanced?Math.max(0,['normal','hard','very-hard'].indexOf(new URLSearchParams(window.location.search).get('mode'))):0)
 const modeName=['NORMAL','HARD','VERY HARD'][mode]
-const unlockHint=balanced?Forge.unlockHint(Forge.read(),bossIndex,mode):''
-let admitted=!unlockHint&&mode!==2,gateShown=false
-const boss=balanced?Levels.get(bossId,mode+1):{hp:train||dragon?960:780,speed:train?5:2.55}
-const loadout=balanced?Levels.combat(hero):typeof Forge==='undefined'?{hp:100,atk:0,ct:15}:Forge.stats(hero)
+const unlockHint=local&&balanced?Forge.unlockHint(Forge.read(),bossIndex,mode):''
+if(local)admitted=!unlockHint&&(mode!==2||room?.local&&seat>0)
+let gateShown=false
+const baseBoss=encounter?.boss??(balanced?Levels.get(bossId,mode+1):{hp:train||dragon?960:780,speed:train?5:2.55})
+// Apply once to the complete encounter, before the serpent phase split.
+const boss=room?{...baseBoss,hp:Math.round(baseBoss.hp*(party.length+1)/2)}:baseBoss
+const loadout={...(stats??(balanced?Levels.combat(hero):typeof Forge==='undefined'?{hp:100,atk:0,ct:15}:Forge.stats(hero)))}
 const maxHP=medusa?Math.floor(boss.hp/2):boss.hp
 const queenHP=boss.hp-maxHP
 const newFight=()=>({guard:kongo,damage:0,peak:0,just:0,hurt:false,seconds:0})
 let fight=newFight()
 let wound=null
-if(balanced){
+if(local&&balanced){
  $('heroName').textContent=Levels.names[hero]+' Lv.'+loadout.level
  $('titleName').textContent=Levels.names[hero]
  $('titleRoman').textContent=Levels.roman[hero]
@@ -116,30 +241,45 @@ function hurt(scale,label){
  sound('wound',.87,1)
  hp=Math.max(0,hp-hit.value)
  if(scale===1||clock>=noticeEnd)notice((hit.critical?'会心！':label)+'　−'+hit.value,.5)
- if(!hp)finish('敗北')
+ if(!party&&!hp&&(solo||players.every(p=>!p.hp)))finish('敗北')
 }
 const RAIL_HOME=stageCatalog.train.spawn[1],RAIL_START=stageCatalog.train.playerZ
 const [spawnX,spawnZ]=arenaSpec.spawn
+if(local){
 $('bossDifficulty').textContent=modeName
 $('foename').textContent=arenaSpec.name;$('place').textContent=arenaSpec.place
 if(mode===2)$('restart').style.display='none'
-const enemy={rail:null,x:spawnX,z:spawnZ,angle:-.4,hp:maxHP,phase:'wait',timer:0,flash:0,turn:0,plan:null,walking:false,y:0,kind:'sweep'}
-let buffered=false,hp=loadout.hp,ct=0,result='',noticeEnd=0,bonusEnd=0
+}
+if(primary){
+ enemy={targetId:0,rail:null,x:spawnX,z:spawnZ,angle:-.4,hp:maxHP,phase:'wait',timer:0,flash:0,turn:0,plan:null,walking:false,y:0,kind:'sweep'}
+}
+let buffered=false,hp=loadout.hp,ct=0,noticeEnd=0,bonusEnd=0
 let yawSpeed=0,zoom=0,glint=1,gold=false,camYaw=arenaSpec.yaw??.28,foeTrail=[],slow=0
 const SLOW_DURATION=.5,SLOW_RATE=.20,SPARK_TIME=.79
-const JUST=.2,PERFECT=.07,RANGE=2.65,TARGET=5.4,WIDTH=1.06,LAND=3.9,SPEED=10*boss.speed/2.55,RADIUS=14
+const JUST=.2,PERFECT=.07,RANGE=oniReach.sweep,TARGET=5.4,WIDTH=oniReach.width,LAND=oniReach.jump,SPEED=10*boss.speed/2.55,RADIUS=14
+if(party)x=spawn(seat)
 z=arenaSpec.playerZ??0
 let counter=false,lock=false
 const TAIL=4.45,BLAST=2.48,INTERVAL=.29,PREVIEW=1.45,BURN=10
-let embers=[],nextBurn=0
+let nextBurn=0
 const names={tail:"旋尾斬",sky:"天火の列",fire:"灼熱の息",bite:"噛みつき",sweep:"横薙ぎ",rush:"突進",jump:"踏みつけ"}
-const sound=window.duelSound||(()=>{})
+const playCue=window.duelSound||(()=>{})
+const cues=[]
+let cueId=0
+function sound(name,gain,rate){
+ playCue(name,gain,rate)
+ if(party){
+  cues.push([++cueId,name,gain,rate,clock])
+  if(cues.length>5)cues.shift()
+ }
+}
 function notice(text,duration=1){
+ if(!local)return
  $('notice').textContent=text;noticeEnd=clock+duration
 }
 // Temporary effects use the same game clock as attacks. The loadout stays immutable.
 const hasTrait=balanced&&loadout.level>=Levels.traitLevel
-if(hasTrait){
+if(local&&hasTrait){
  const classes=$('traitBuff').classList
  classes.toggle('absorb',higan)
  classes.toggle('haste',ranged)
@@ -193,7 +333,7 @@ function displayTrait(){
  else if(higan&&clock<traitUntil)label='魂喰い　HP＋'+traitBonus
  else if(heavyHero&&hp<loadout.hp)label='攻撃＋'+Math.round(100*(1-hp/loadout.hp))+'%'
  else if(kasumi&&behindBoss()&&!enemy.hidden)label='会心確率＋40%'
- else if(pirate&&(riposte||waves.some(w=>w.riposte)))label='確定会心'
+ else if(pirate&&(riposte&&gold||waves.some(w=>w.riposte)))label='確定会心'
  else if(clock<traitUntil){
   label=(ranged?'速度＋'+traitBonus+'% ×'+traitBonus/5:'攻撃＋'+traitBonus+'%')+' '+Math.ceil(traitUntil-clock)+'秒'
  }
@@ -233,7 +373,7 @@ function rayContact(from,to,a,b,endX,endZ,lo,hi,angle,w,radius){
  }
  return Infinity
 }
-// One judge per duel. Capture the dodge origin before movement and consume it once.
+// One judge per player. Capture the dodge origin before movement and consume it once.
 class EnemyAttackJudge {
  constructor(){this.reset()}
  reset(){this.stepAt=Infinity;this.inputAt=-Infinity;this.cancel()}
@@ -294,7 +434,7 @@ class EnemyAttackJudge {
   this.origin=this.inWindow(delay)?[u,v]:null
  }
  input(){
-  const warned=mirror||medusa||enemy.phase==='wind'||enemy.phase==='rush'&&!enemy.resolved
+  const warned=mirror||medusa||enemy.phase==='wind'||enemy.phase==='rush'&&!personal(enemy).resolved
   const direct=!pirate&&warned&&!(train&&enemy.kind==='doors')
   this.begin(clock,x,z,direct&&danger()?eta(x,z):Infinity)
  }
@@ -309,11 +449,11 @@ class EnemyAttackJudge {
   if(candidate&&(started>this.inputAt||contains&&!contains(...this.origin)))return null
   if(!hit&&!candidate)return null
   this.cancel()
-  if(typeof isKongo!=='undefined'&&isKongo)return guardImpact(at,power,source)
+  if(kongo)return guardImpact(at,power,source)
   if(kasumi&&shadow.cross&&time<1.26)return 'immune'
   if(pirate){
    if(clip===1&&!riposte&&this.inWindow(elapsed)){
-    parrySuccess()
+    parrySuccess(elapsed<=PERFECT+1e-6)
     return 'parry'
    }
   }else{
@@ -328,13 +468,120 @@ class EnemyAttackJudge {
  }
 }
 const attacks=new EnemyAttackJudge()
+// Target selection only steers the AI. Telegraph coordinates stay on the
+// attack itself; every living player gets an independent collision check.
+function bossTarget(rotate=false){
+ const pool=activeTargets??targets
+ const id=enemy.targetId??0
+ for(let n=0;n<pool.length;n++){
+  const i=(id+n+Number(rotate))%pool.length
+  if(pool[i].hp>0){
+   enemy.targetId=i
+   return pool[i]
+  }
+ }
+ return pool[id]??pool[0]
+}
+function forLiving(fn){
+ for(const p of players)if(p.hp>0&&!result)fn(p)
+}
+function cancelDodges(){
+ for(const p of players)p.incoming.cancel()
+}
+// The local player's existing fields also drive solo HUD and telegraphs.
+// Extra participants keep their own flags for the lifetime of each event.
+let contacts=new WeakMap()
+function personal(event){
+ if(local)return event
+ let state=contacts.get(event)
+ if(!state){state={};contacts.set(event,state)}
+ return state
+}
+function resolveImpact(at){
+ const outcome=attacks.resolve({at})
+ if(enemy.kind==='fire')personal(enemy).resolved=['just','parry','damage'].includes(outcome)
+}
+function breathContact(dt){
+ const e=enemy,state=personal(e)
+ if(state.resolved)return
+ const from=Math.max(clock-dt,pirate?-Infinity:attacks.inputAt+.32+1e-9)
+ const at=attacks.sector(from,Math.min(clock,e.cut+BREATH),e.x,e.z,Math.atan2(e.sn,e.cs),0,cone('fire'),reach('fire'))
+ if(at<Infinity){attacks.resolve({hit:true,at});state.resolved=true}
+}
+function rushContact(end,prev,next){
+ const e=enemy,state=personal(e)
+ if(state.resolved)return
+ const contact=attacks.charge(e,end-(next-prev)/SPEED,end,prev,next,.15,1.31,WIDTH)
+ if(contact&&attacks.resolve(contact))state.resolved=true
+}
+function settleLanding(){
+ move(0,0)
+ const e=enemy,gap=Math.hypot(x-e.x,z-e.z)
+ if(!timeline&&gap<1.309){
+  const r=Math.hypot(x,z)||1
+  e.x=x-1.31*x/r;e.z=z-1.31*z/r
+ }
+}
+// The host supplies the inputs to the shared boss AI on the ordered channel.
+// Do not replay either player's controls, HP loss or dodge outcome.
+const timeline=!!room&&bossId!=='oni'
+let activeTargets=null,currentFrame,rollState,applyingGlass=false
+const glassOps=[],paths=party?.map(()=>({}))
+function bossRoll(){
+ if(!timeline)return Math.random()
+ rollState=(Math.imul(rollState,1664525)+1013904223)>>>0
+ return rollState/4294967296
+}
+function glassEvent(op){
+ if(seat){room.me.events.push(op);return}
+ glassOps.push(op)
+}
+function applyGlassEvent(op){
+ if(!mirror)return
+ const g=mirrorState,[type,id,value,u,v,turn]=op
+ applyingGlass=true
+ try{
+  if(type===0){
+   const pane=g.targets.find(p=>p.wall===id)
+   if(!pane||turn!==g.turn)return
+   strikeMirror(pane,value,u,v)
+  }else if(type===1){
+   const copy=g.adds.find(p=>p.id===id)
+   if(!copy)return
+   copy.hp-=value;copy.flash=clock+.14
+   if(copy.hp<=0)breakDouble(copy)
+  }else{
+   if(g.adds.some(p=>p.stolen)||g.flip>clock)return
+   doubleAt({x:value,z:u},true)
+   g.adds.at(-1).style=attackPattern(party[id])
+  }
+ }finally{applyingGlass=false}
+}
+function prepareBossStep(){
+ if(!seat){
+  const pose=p=>[Math.round(p.x*1000),Math.round(p.z*1000),Math.round((p.yaw??0)*1000),+!!p.hp]
+  currentFrame=[enemy.hp,...targets.flatMap(pose),Math.floor(Math.random()*4294967296),glassOps.splice(0)]
+  room.me.frames.push(currentFrame)
+ }else{
+  enemy.hp=currentFrame[0]
+ }
+ for(const op of currentFrame.at(-1))applyGlassEvent(op)
+ rollState=currentFrame.at(-2)
+ activeTargets=paths.map((state,i)=>{
+  const j=1+4*i
+  return {x:currentFrame[j]/1000,z:currentFrame[j+1]/1000,yaw:currentFrame[j+2]/1000,hp:currentFrame[j+3],incoming:{state:()=>state}}
+ })
+}
+function finishBossStep(){
+ activeTargets=null
+}
 // Floor hazards retry until contact. Eclipse pulses advance even in safety.
 // A guardable effect may supply its direction via guardSource (x,z).
 const periodicEffects={
  fire:{label:'残り火',floor:true,power:.25,interval:1,delay:1,
   immune:()=>slow>0||(!pirate&&attacks.invulnerable())},
  poison:{label:'毒',floor:true,power:.21,interval:.7,
-  immune:()=>clock<sn.safe||clock-attacks.inputAt<=.35||(kasumi&&shadow.cross)},
+  immune:()=>clock<personal(sn).safe||clock-attacks.inputAt<=.35||(kasumi&&shadow.cross)},
  moon:{label:'月蝕',power:.27,interval:.61,delay:1.5,pulse:true},
  sun:{label:'日蝕',power:.27,interval:.61,delay:1.5,pulse:true}
 }
@@ -412,7 +659,7 @@ function kasumiTime(t,dt){
 }
 function updateKasumi(old,dt){
  const enemy=aimTarget()
- if(mirror&&mirrorState.bound>clock&&shadow.cross&&!shadow.landed){shadow.landed=true;shadow.destination={x,z};shadow.ex=enemy.x;shadow.ez=enemy.z}
+ if(mirror&&(personal(mirrorState).bound??0)>clock&&shadow.cross&&!shadow.landed){shadow.landed=true;shadow.destination={x,z};shadow.ex=enemy.x;shadow.ez=enemy.z}
  if(clip===9){
   const gap=Math.hypot(enemy.x-x,enemy.z-z),end=cuts[stageNo-1]
   if(gap<=TARGET&&old<end){
@@ -435,7 +682,7 @@ function updateKasumi(old,dt){
   k.ex=enemy.x;k.ez=enemy.z
   const pane=mirror&&mirrorState.targets.length&&paneAt(k.x,k.z,1.12)
   if(pane){
-   strikeMirror(pane,24,k.x,k.z);beginCross(false)
+   strikeMirror(pane,24*attackScale,k.x,k.z);beginCross(false)
   }else if(enemy.wall==null&&Math.hypot(u+du*f,v+dv*f)<1.12&&!enemy.hidden&&enemy.y<=1.15&&!(enemy.kind==='sky'&&enemy.phase==='wind')){
    k.x-=distance*k.dx*(1-f);k.z-=distance*k.dz*(1-f)
    impact(24,Infinity,true);beginCross(false)
@@ -449,7 +696,7 @@ function updateKasumi(old,dt){
    sound('warpIn',.84,1)
   }
   // Keep pace with a charging boss through the second cut, then release.
-  if(shadow.landed&&(!mirror||mirrorState.bound<=clock)&&old<1.23&&(enemy.x!==shadow.ex||enemy.z!==shadow.ez)){
+  if(shadow.landed&&(!mirror||(personal(mirrorState).bound??0)<=clock)&&old<1.23&&(enemy.x!==shadow.ex||enemy.z!==shadow.ez)){
    if(shadow.back){[x,z]=warpPoint(enemy,true)}
    else{[x,z]=fieldPoint(x+enemy.x-shadow.ex,z+enemy.z-shadow.ez)}
    shadow.ex=enemy.x;shadow.ez=enemy.z
@@ -498,7 +745,7 @@ function releaseGuard(){
 function guardButton(on){
  if(!on){releaseGuard();return}
  if(guardState.held||result||!admitted||mirror&&mirrorState.flip>clock||
-    wolf&&clock<thaw||medusa&&(clock<sn.stone||sn.transition))return
+    wolf&&clock<thaw||medusa&&(clock<personal(sn).stone||sn.transition))return
  Object.assign(guardState,{held:true,start:clock,spent:false,moving:false,kind:'guard',contact:-Infinity})
  request='evade'
 }
@@ -521,7 +768,7 @@ function guardImpact(at,power,source){
  }
  guardFlashAt=clock
  fight.just++
- glint=0;gold=perfect;slow=perfect?.32:.18
+ glint=0;gold=perfect;startSlow(perfect?.32:.18)
  sound('just',1,perfect?1.22:1)
  notice(perfect?'極・ジャストガード':'ジャストガード')
  sound('slam',perfect?.85:.65,perfect?.8:1)
@@ -562,20 +809,20 @@ function updateLance(){
  }
  if(age>=skillHits[0]-lanceRelease+1)lancePoint=null
 }
-function drawKongoState(){
+function drawKongoState(state=akaActor){
  const g=guardState,since=clock-g.contact
- akaActor.guardFlashAge=clock-guardFlashAt
- akaActor.guardAge=clock-g.start
- akaActor.counterAge=clock-shockAt
- akaActor.counterRadius=shockRadius
- akaActor.guard=null
+ state.guardFlashAge=clock-guardFlashAt
+ state.guardAge=clock-g.start
+ state.counterAge=clock-shockAt
+ state.counterRadius=shockRadius
+ state.guard=null
  if(g.held){
   const age=Math.max(0,clock-g.start)
-  akaActor.guard=since<.41?{id:g.kind,t:.84+since}:g.moving&&age>kongoTempo.plant?
+  state.guard=since<.41?{id:g.kind,t:.84+since}:g.moving&&age>kongoTempo.plant?
     {id:'braceWalk',t:(age-kongoTempo.plant)*kongoTempo.walk}:{id:'guard',t:Math.min(age,.65)}
  }
  const p=lancePoint
- akaActor.lance=p?{t:lanceRelease+clock-p.start,dx:p.ox-x,dz:p.oz-z,yaw:p.heading,range:p.range}:null
+ state.lance=p?{t:lanceRelease+clock-p.start,dx:p.ox-x,dz:p.oz-z,yaw:p.heading,range:p.range}:null
 }
 // Hall coordinates are relative to its centre. Walls face outward at multiples of 45 degrees.
 const walls=Array.from({length:8},(_,wall)=>{
@@ -586,7 +833,7 @@ function newGlass(){
  return {broken:new Set(),repair:null,restoredAt:-Infinity,targets:[],adds:[],events:[],flashes:[],history:[],bound:0,next:0,
   label:'',until:0,turn:0,inverted:false,flip:0,downStart:-Infinity,down:0,cast:-5,spell:'',release:-5,chain:0,serial:0,shards:[],solar:null,eclipse:0}
 }
-const mirrorState=newGlass()
+if(local)mirrorState=newGlass()
 // The normal points outward. Clamp the tangential coordinate to the pane,
 // keeping the gold pillars out of reach even at the corners.
 function paneSide(p,u=x,v=z){return clamp(u*p.m-v*p.n,-4,4)}
@@ -626,8 +873,13 @@ function shatter(p){
  sound('fracture',.93,1)
 }
 function strikeMirror(p,value,u=x,v=z,pause=.04){
+ if(timeline&&!applyingGlass){
+  stop=legacyDuration(pause)
+  glassEvent([0,p.wall,value,u,v,mirrorState.turn])
+  return
+ }
  p.hitSide=paneSide(p,u,v)
- p.hp-=value;p.flash=clock+.12;stop=legacyDuration(pause)
+ p.hp-=value;p.flash=clock+.12;if(!applyingGlass)stop=legacyDuration(pause)
  if(p.hp>0){sound('glass',.7,1.4);return}
  mirrorState.shards.push({...p,start:clock})
  sound('paneBreak',.88,1)
@@ -656,12 +908,12 @@ function ritualCapacity(){
 function ritual(){
  const g=mirrorState,n=ritualCapacity()
  if(!n)return
- g.events=[];attacks.cancel()
+ g.events=[];cancelDodges()
  g.label='八鏡分身';g.ritualDuration=12;g.until=g.next=clock+g.ritualDuration
  enemy.x=enemy.z=0;enemy.y=2.4
  const pool=walls.filter(w=>!g.broken.has(w.wall))
  while(g.targets.length<n){
-  const [w]=pool.splice(Math.floor(Math.random()*pool.length),1)
+  const [w]=pool.splice(Math.floor(bossRoll()*pool.length),1)
   g.targets.push({...w,hp:118,max:118,
    get x(){return 10*w.n+paneSide(w)*w.m},
    get z(){return 10*w.m-paneSide(w)*w.n}
@@ -688,7 +940,7 @@ function glassETA(u,v){
  let t=Infinity
  for(const q of mirrorState.events){
   if(q.legs){
-   if(!q.struck)t=Math.min(t,diskContact(q,clock,q.endAt,u,v,u,v)-clock)
+   if(!personal(q).struck)t=Math.min(t,diskContact(q,clock,q.endAt,u,v,u,v)-clock)
   }else if(inGlass(q,u,v))t=Math.min(t,q.at-clock)
  }
  return t
@@ -733,7 +985,10 @@ function beamStep(q,dt){
  for(const [i,leg] of q.legs.entries())if(!leg.rang&&clock>=q.at+leg.end){
   leg.rang=true;sound('glass',.46,1.03+i*.105)
  }
- if(q.struck)return
+ forLiving(p=>p.incoming.beamContact(q,from))
+}
+function beamContact(q,from){
+ if(personal(q).struck)return
  const [u,v]=attacks.position(from)
  const hit=diskContact(q,from,clock,u,v,x,z)
  const predicted=attacks.origin?diskContact(q,Math.max(from,attacks.inputAt),clock,...attacks.origin):Infinity
@@ -741,22 +996,23 @@ function beamStep(q,dt){
  if(at===Infinity)return
  const leg=q.legs.findIndex(l=>at<=q.at+l.end+1e-6)
  const [sx,sz]=q.lines[leg<0?q.lines.length-1:leg]
- if(attacks.resolve({at,source:{x:sx,z:sz},started:q.start,hit:hit<Infinity,power:q.power,contains:()=>predicted<Infinity}))q.struck=true
+ if(attacks.resolve({at,source:{x:sx,z:sz},started:q.start,hit:hit<Infinity,power:q.power,contains:()=>predicted<Infinity}))personal(q).struck=true
 }
 function glassWarn(kind,delay,power,shape){
  const q={kind,start:clock,at:clock+delay,power,...shape}
  mirrorState.events.push(q)
  return q
 }
-function shadowSpot(){
+function shadowSpot(u=x,v=z){
  const a=clock*.94
- return {x:x+.92*Math.sin(a),z:z+.92*Math.cos(a)}
+ return {x:u+.92*Math.sin(a),z:v+.92*Math.cos(a)}
 }
 function crossing(previous){
+ const {x,z}=bossTarget()
  const intact=walls.filter(w=>!mirrorState.broken.has(w.wall))
  const choices=intact.filter(w=>w.wall!==previous)
  if(!intact.length)return
- const w=choices[Math.floor(Math.random()*choices.length)]||intact[0]
+ const w=choices[Math.floor(bossRoll()*choices.length)]||intact[0]
  const a=Math.atan2(x-w.x,z-w.z),[u,v]=fieldPoint(x+2.5*Math.sin(a),z+2.5*Math.cos(a))
  enemy.hidden=true
  glassWarn('渡',.91-mode*.075,.93,{...w,from:[enemy.x,enemy.z],enter:previous==null?.29:.34,r:1.27,lines:[[w.x,w.z,u,v]],end:[u,v]})
@@ -766,6 +1022,7 @@ function unavailableGlassCast(name){
   (name==='鏡渡り'&&mirrorState.broken.size===walls.length)
 }
 function glassCast(name){
+ const {x,z}=bossTarget()
  const g=mirrorState,e=enemy,delay=1.14-mode*.105
  if(unavailableGlassCast(name))name='反射光線'
  g.label=g.spell=name;g.cast=clock;g.release=clock+delay;g.next=clock+delay+1.22-mode*.1
@@ -773,7 +1030,7 @@ function glassCast(name){
  sound('glass',.83,g.inverted?.83:1)
  switch(name){
  case '八鏡分身':ritual();break
- case '影縫い':glassWarn('針',delay,.57,{...shadowSpot(),r:1.64});break
+ case '影縫い':glassWarn('針',delay,.57,{...shadowSpot(x,z),r:1.64});break
  case '影喰らい':glassWarn('奪',delay,.46,{x,z,r:2.45});break
  case '反射光線':{
   const lines=beamPath(e.x,e.z,e.angle)
@@ -789,7 +1046,7 @@ function glassCast(name){
  }
  case '鏡渡り':g.chain=mode;crossing();g.next=clock+2+mode*.98;break
  case '残影':{
-  const points=g.history.filter((p,i)=>i%2===0)
+  const points=(bossTarget().incoming.state(g).history??[]).filter((p,i)=>i%2===0)
   points.forEach((p,i)=>glassWarn('刃',.65+i*.14,.48,{x:p.x,z:p.z,r:1.19}))
   g.next=clock+3.35;break
  }
@@ -801,6 +1058,7 @@ function glassCast(name){
  case '月蝕':
   g.solar=name==='日蝕'?{x,z,r:3.3,moveAt:clock+1.5}:null
   g.eclipse=clock+7;g.dot=clock+(g.solar?periodicEffects.sun:periodicEffects.moon).delay;g.moonAngle=Math.atan2(x,z)
+  forLiving(p=>{p.incoming.state(g).dot=g.dot})
   g.next=clock+1.6;break
  }
  g.release=g.events.find(q=>!q.owner&&q.start===clock)?.at??g.release
@@ -817,32 +1075,54 @@ function glassContact(q){
   enemy.hidden=false
   if(g.chain-->0)crossing(q.wall)
  }
- const outcome=attacks.resolve({at:q.at,source:q.owner??(q.kind==='渡'?q:enemy),started:q.start,power:q.power,hit:inGlass(q,...attacks.position(q.at)),contains:(u,v)=>inGlass(q,u,v)})
- if(outcome==='damage'){
-  if(q.kind==='針')g.bound=clock+1.5
-  if(q.kind==='奪'&&!g.adds.some(p=>p.stolen))doubleAt(shadowSpot(),true)
- }
- if(outcome==='just'||outcome==='parry')g.next=Math.max(g.next,clock+1.2)
+ forLiving(p=>p.incoming.glassImpact(q))
  g.flashes.push(q)
  const tone={針:1.75,刃:1.42,渡:1.16,掌:.61,奪:.78,陰陽:.87}[q.kind]||1
  sound(['針','刃','渡','写'].includes(q.kind)?'glass':'umbra',q.kind==='刃'?.3:.65,tone)
  if(q.kind==='掌'||q.kind==='陰陽')sound('fracture',.4,.68)
 }
+function glassImpact(q){
+ const g=mirrorState
+ const outcome=attacks.resolve({at:q.at,source:q.owner??(q.kind==='渡'?q:enemy),started:q.start,power:q.power,hit:inGlass(q,...attacks.position(q.at)),contains:(u,v)=>inGlass(q,u,v)})
+ if(outcome==='damage'){
+  if(q.kind==='針')personal(g).bound=clock+1.5
+  if(q.kind==='奪'&&!g.adds.some(p=>p.stolen)){
+   const spot=shadowSpot()
+   if(timeline)glassEvent([2,seat,spot.x,spot.z])
+   else doubleAt(spot,true)
+  }
+ }
+ if(solo&&(outcome==='just'||outcome==='parry'))g.next=Math.max(g.next,clock+1.2)
+}
+function glassReset(){
+ waves.length=storms.length=0;attacks.reset();clear();personal(mirrorState).bound=0
+}
+function glassPulse(){
+ const g=mirrorState
+  personal(g).dot=periodicDamage(g.solar?periodicEffects.sun:periodicEffects.moon,personal(g).dot,()=>{
+   const p=moonSpot()
+   const inside=Math.hypot(p.x-x,p.z-z)<=p.r
+   return g.solar?inside:!inside
+  })
+}
 function glassAI(dt){
+ const {x,z}=bossTarget()
  const e=enemy,g=mirrorState
  if(e.phase==='wait'||result)return
- g.history.push({t:clock,x,z})
- if(g.history.length>1&&clock-g.history.at(-2).t<.12)g.history.pop()
- while(g.history.length&&clock-g.history[0].t>3)g.history.shift()
+ // 残影 follows one player's path even across target changes.
+ ;(activeTargets??players).filter(p=>p.hp>0).forEach(p=>{
+  const history=p.incoming.state(g).history??=[]
+  if(!history.length||clock-history.at(-1).t>=.12)history.push({t:clock,x:p.x,z:p.z})
+  while(history.length&&clock-history[0].t>3)history.shift()
+ })
  g.flashes=g.flashes.filter(q=>clock-(q.endAt??q.at)<.48)
  g.shards=g.shards.filter(p=>clock-p.start<(p.wall==null?.74:1.45))
  if(!g.inverted&&e.hp<=maxHP/2&&!g.targets.length){
-  waves.length=storms.length=0;g.flashes=[];g.label=g.spell=''
-  attacks.reset();clear()
+  forLiving(p=>p.incoming.glassReset());g.flashes=[];g.label=g.spell=''
   g.eclipse=0;g.solar=null;g.repair=null;g.inverted=true;g.flip=g.next=clock+2.15;g.events=[];g.turn=0;g.bound=0
   // Do not spend the stagger reward during the invulnerable transition.
   if(g.down>clock){g.down+=2.15;g.next=g.down}
-  e.hidden=false;e.phase='wind';attacks.cancel();sound('fracture',1,.72);notice('鏡界反転',2)
+  e.hidden=false;e.phase='wind';cancelDodges();sound('fracture',1,.72);notice('鏡界反転',2)
  }
  if(g.flip>clock)return
  if(g.targets.length&&clock>=g.until){
@@ -858,11 +1138,7 @@ function glassAI(dt){
   p.x+=dx*step;p.z+=dz*step
  }
  if(g.eclipse>clock){
-  g.dot=periodicDamage(g.solar?periodicEffects.sun:periodicEffects.moon,g.dot,()=>{
-   const p=moonSpot()
-   const inside=Math.hypot(p.x-x,p.z-z)<=p.r
-   return g.solar?inside:!inside
-  })
+  forLiving(p=>p.incoming.glassPulse())
  }
  if(result)return
  for(const p of g.adds){
@@ -878,13 +1154,14 @@ function glassAI(dt){
   if(clock>=p.next&&g.down<=clock&&!g.targets.length){
    p.next=clock+3.3;p.attack=clock
    if(p.stolen){
-    const rate=kongo?kongoTempo.combo:1
-    p.wind=.45;p.duration=cuts.at(-1)/rate+.84;p.next=clock+p.duration+1
-    for(let i=0;i<cuts.length;i++){
+    const {cuts:pattern,kongo:shield,ranged:wind,pirate:gun}=p.style??{cuts,kongo,ranged,pirate}
+    const rate=shield?kongoTempo.combo:1
+    p.wind=.45;p.duration=pattern.at(-1)/rate+.84;p.next=clock+p.duration+1
+    for(let i=0;i<pattern.length;i++){
      // Every hero defaults to a forward strike. Only projectile reach differs.
-     const shot=ranged||pirate&&i>1,reach=shot?12:2.42
+     const shot=wind||gun&&i>1,reach=shot?12:2.42
      const endX=p.x+Math.sin(p.angle)*reach,endZ=p.z+Math.cos(p.angle)*reach
-     glassWarn('影撃',p.wind+cuts[i]/rate,.32,{owner:p,x:p.x,z:p.z,r:shot?.66:1.22,lines:[[p.x,p.z,endX,endZ]]})
+     glassWarn('影撃',p.wind+pattern[i]/rate,.32,{owner:p,x:p.x,z:p.z,r:shot?.66:1.22,lines:[[p.x,p.z,endX,endZ]]})
     }
    }else glassWarn('写',1.23,.4,{owner:p,r:.71,lines:[[p.x,p.z,x,z]]})
   }
@@ -900,7 +1177,7 @@ function glassAI(dt){
  if(g.targets.length||g.down>clock)return
  if(g.broken.size===walls.length){
   if(!g.repair){
-   attacks.cancel()
+   cancelDodges()
    g.label=g.spell='返照・八鏡再生'
    g.cast=clock;g.release=clock+3.2
    g.repair={start:clock,end:g.release,walls,ring:false}
@@ -925,6 +1202,7 @@ function glassAI(dt){
   do{name=list[g.turn++%list.length]}
   while(unavailableGlassCast(name))
   if(g.adds.some(p=>p.stolen)&&['影縫い','影喰らい'].includes(name))name='反射光線'
+  if(g.turn>1)bossTarget(true)
   glassCast(name)
  }else if(!g.events.length&&!e.hidden&&g.next!==Infinity){
   g.label=''
@@ -970,7 +1248,7 @@ function mirrorFX(){
    for(const [i,[a,b,c,d]] of q.lines.entries()){
     const leg=q.legs[i],f=clamp((clock-q.at-leg.start)/(leg.end-leg.start),0,1)
     const u=a+(c-a)*f,v=b+(d-b)*f
-    if(f<1&&!q.struck){
+    if(f<1&&!personal(q).struck){
      const scale=q.r/(Math.hypot(c-a,d-b)||1),dx=(b-d)*scale,dz=(c-a)*scale
      paint([[[u+dx,v+dz],[c+dx,d+dz],[c-dx,d-dz],[u-dx,v-dz]].map(([x,z])=>projectFloor(x,z))],'#e332424b','#ff7660')
     }
@@ -1057,14 +1335,13 @@ function mirrorFX(){
  ctx.restore()
 }
 // World-space events. The same footprints feed telegraphs, dodges and damage.
-let sn
 // Attack timelines use authored seconds. Recovery and dodge windows use game seconds.
 const queenTempo={rate:1.25,recovery:.70,enragedRecovery:.38}
 function snakeReset(){
  sn=enemy.serpent={active:0,next:15,lanes:[-1,0,1],turn:0,events:[],pools:[],pillars:[],stone:0,flash:-1,angry:false}
  enemy.kind='snake';enemy.hidden=false
 }
-if(medusa)snakeReset()
+if(local&&medusa)snakeReset()
 function pushStone(){
  if(kasumi&&shadow.cross&&!shadow.landed)return
  for(const c of sn.pillars){
@@ -1154,16 +1431,16 @@ function tailStrike(m,dt){
  const start=m.at+m.start
  if(clock<start||clock-dt>start+m.arc)return
  if(!(clock<sn.soundAt)){sound('swish',.54,.86);sn.soundAt=clock+.24}
- if(m.struck||result||clock<sn.safe)return
- const from=Math.max(clock-dt,sn.safe||0)
+ if(personal(m).struck||result||clock<personal(sn).safe)return
+ const from=Math.max(clock-dt,personal(sn).safe||0)
  const hit=tailContact(m,from,clock,...attacks.position(from),x,z)
  const predicted=attacks.origin?tailArrival(m,...attacks.origin,Math.max(from,attacks.inputAt)):Infinity
  const pending=predicted<=clock+1e-9
  if(!pending&&hit===Infinity)return
  const at=pending?predicted:hit
  if(attacks.resolve({at,hit:hit<Infinity,power:1.2,started:m.at,contains:()=>pending})){
-  m.struck=true
-  sn.safe=at+.38
+  personal(m).struck=true
+  personal(sn).safe=at+.38
  }
 }
 // Sweep a moving disk against the player's relative line segment.
@@ -1175,12 +1452,12 @@ function serpentContact(m,from,to,x0,z0,x1=x0,z1=z0){
 }
 function routeStrike(m,dt){
  const first=m.at+m.keys[0].at,last=m.at+m.keys.at(-1).at
- if(clock<first||clock-dt>last||m.struck)return
+ if(clock<first||clock-dt>last||personal(m).struck)return
  if(!m.rustled){
   m.rustled=true
   sound('scaleRush',m.id==='波蛇行'?.22:.17,m.id==='波蛇行'?1:.82)
  }
- const from=Math.max(clock-dt,sn.safe||0)
+ const from=Math.max(clock-dt,personal(sn).safe||0)
  if(from>clock)return
  const [px,pz]=attacks.position(from)
  const hit=serpentContact(m,from,clock,px,pz,x,z)
@@ -1190,13 +1467,13 @@ function routeStrike(m,dt){
  if(at===Infinity)return
  const outcome=attacks.resolve({at,hit:hit<Infinity,power:m.power,started:m.at,contains:()=>predicted<Infinity})
  if(!outcome)return
- if(m.id==='波蛇行')m.struck=true
- sn.safe=at+.38
+ if(m.id==='波蛇行')personal(m).struck=true
+ personal(sn).safe=at+.38
 }
 function snakeETA(u,v){
  const m=sn.motion
- let best=sn.label&&m?.radius&&!m.struck?serpentContact(m,Math.max(clock,sn.safe||0),m.at+m.keys.at(-1).at,u,v)-clock:Infinity
- if(sn.label==='蛇尾薙ぎ'&&!m.struck)best=tailArrival(m,u,v,Math.max(clock,sn.safe||0))-clock
+ let best=sn.label&&m?.radius&&!personal(m).struck?serpentContact(m,Math.max(clock,personal(sn).safe||0),m.at+m.keys.at(-1).at,u,v)-clock:Infinity
+ if(sn.label==='蛇尾薙ぎ'&&!personal(m).struck)best=tailArrival(m,u,v,Math.max(clock,personal(sn).safe||0))-clock
  for(const q of sn.events)if(!q.done&&snakeDodgeable(q)&&clock>=q.start&&footprint(q,u,v)){
   if(q.at>=clock-.04)best=Math.min(best,q.at-clock)
  }
@@ -1213,6 +1490,7 @@ function snakeLane(kind,a,b,angle,len,width,delay,power){
 // Pose keys are in actor space (lateral, forward, contact time).
 // Build world-space telegraphs from those same keys once at windup.
 function coilAttack(id,ritual=false){
+ const {x,z}=bossTarget()
  const e=enemy,a=e.angle,h=e.x,k=e.z,dx=Math.sin(a),dz=Math.cos(a)
  const circle=(r,t,p)=>snakeEvent('cut',h,k,r,t,p)
  const m=sn.motion={id,at:clock,a,keys:[],rate:sn.queen?queenTempo.rate:1}
@@ -1352,7 +1630,7 @@ function snakeResolve(q){
  if(q.kind==='pool')sn.pools.push({...q,end:clock+(q.life||6)})
  if(q.kind==='pillar'){
   sn.pillars.push({x:q.x,z:q.z,born:clock,rate:sn.motion?.rate,slot:q.slot,breakAt:Infinity})
-  pushStone()
+  forLiving(p=>p.incoming.pushStone())
  }
  if(q.kind==='flash'||q.kind==='gaze'){
   sn.flash=clock;sound('critical',.95,.7)
@@ -1367,7 +1645,10 @@ function snakeResolve(q){
   const c=shelter(q.x+q.sn*27,q.z+q.cs*27)
   if(c){q.len=Math.hypot(c.x-q.x,c.z-q.z);c.breakAt=Math.min(c.breakAt,clock+.36)}
  }
- if(clock<sn.safe||result)return
+ forLiving(p=>p.incoming.snakeContact(q,stone))
+}
+function snakeContact(q,stone){
+ if(clock<personal(sn).safe||result)return
  const hit=footprint(q,...attacks.position(q.at)),before=hp
  if(!snakeDodgeable(q)){
   if(!hit||kasumi&&shadow.cross&&!shadow.landed)return
@@ -1376,14 +1657,15 @@ function snakeResolve(q){
   const outcome=attacks.resolve({hit,at:q.at,power:q.power,started:q.start,contains:(u,v)=>footprint(q,u,v)})
   if(!outcome)return
  }
- sn.safe=clock+.38
+ personal(sn).safe=clock+.38
  if(stone&&before>hp&&!result){
-  sn.stone=clock+(q.kind==='beam'?1.05:2.5)
-  sn.shards=sn.stone
+  personal(sn).stone=clock+(q.kind==='beam'?1.05:2.5)
+  personal(sn).shards=personal(sn).stone
   sound('slam',.72,1.54)
  }
 }
 function beginExchange(e,forward){
+ const {x,z,yaw:camYaw}=bossTarget()
  const i=sn.active,next=(i+1)%3,orbit=patrolPath(sn,next,clock)
  const vx=Math.sin(camYaw),vz=Math.cos(camYaw)
  const behind=(orbit.r*Math.sin(orbit.a)-x)*vx+(orbit.r*Math.cos(orbit.a)-z)*vz>0
@@ -1404,18 +1686,32 @@ function beginExchange(e,forward){
  const az=Math.atan2(e.x+3*Math.sin(e.angle),e.z+3*Math.cos(e.angle))
  sn.offsets??=[0,0,0]
  sn.offsets[i]+=az-lane.a
- attacks.cancel()
+ cancelDodges()
+}
+function snakeTransition(){
+  waves.length=storms.length=0;slow=stop=0;counter=buffered=riposte=false
+  switchTo(10);resetShadow()
+}
+function snakeHazards(){
+ if(!sn.queen&&!(clock<personal(sn).patrolSafe)&&!(clock<personal(sn).safe)&&!(kasumi&&shadow.cross)){
+  for(let i=0;i<3;i++)if(i!==sn.active&&patrolDistance(sn,i,clock,x,z)<.67){
+   personal(sn).patrolSafe=clock+.92
+   if(clock-attacks.inputAt>.36){hurt(.42,'蛇身')}
+   break
+  }
+ }
+ if(sn.pools.length)personal(sn).poison=periodicDamage(periodicEffects.poison,personal(sn).poison??0,()=>sn.pools.some(q=>footprint(q,x,z)))
 }
 function serpentAI(dt){
+ const {x,z}=bossTarget()
  stageView?.sampleCoils?.(enemy,clock,dt)
  const e=enemy
  if(e.phase==='wait'){sn.next=clock+15;return}
  const d=Math.hypot(x-e.x,z-e.z),aim=Math.atan2(x-e.x,z-e.z)
  if(!sn.queen&&!e.hp&&!sn.transition){
-  sn.transition=clock||.00001;sn.from={x:e.x,z:e.z,yaw:camYaw}
+  sn.transition=clock||.00001;sn.from={x:e.x,z:e.z,yaw:timeline?bossTarget().yaw:camYaw}
   sn.events=[];sn.pools=[];sn.slither=sn.dive=sn.motion=null;sn.label='';sn.swap=0
-  waves.length=storms.length=0;slow=stop=0;counter=buffered=riposte=false
-  switchTo(10);resetShadow();e.hidden=true;e.phase='gather'
+  forLiving(p=>p.incoming.snakeTransition());e.hidden=true;e.phase='gather'
   sound('roar',.7,.78)
  }
  if(sn.transition){
@@ -1426,19 +1722,12 @@ function serpentAI(dt){
    sn.flash=clock;sn.broken={x:0,z:0,t:clock};sound('slam',1,.58)
   }
   if(age>=4.95){
-   sn.transition=0;sn.turn=0;e.hp=queenHP;e.phase='pursue';e.timer=.85/queenTempo.rate;e.hidden=false;move(0,0)
+   sn.transition=0;sn.turn=0;e.hp=queenHP;e.phase='pursue';e.timer=.85/queenTempo.rate;e.hidden=false;forLiving(p=>p.incoming.settle())
   }
   return
  }
- if(!sn.queen&&!(clock<sn.patrolSafe)&&!(clock<sn.safe)&&!(kasumi&&shadow.cross)){
-  for(let i=0;i<3;i++)if(i!==sn.active&&patrolDistance(sn,i,clock,x,z)<.67){
-   sn.patrolSafe=clock+.92
-   if(clock-attacks.inputAt>.36){hurt(.42,'蛇身')}
-   break
-  }
- }
  sn.pools=sn.pools.filter(c=>c.end>clock)
- if(sn.pools.length)sn.poison=periodicDamage(periodicEffects.poison,sn.poison??0,()=>sn.pools.some(q=>footprint(q,x,z)))
+ forLiving(p=>p.incoming.snakeHazards())
  if(sn.swap){
   const age=clock-sn.swap,path=sn.exchange
   if(age>=.58&&sn.active===sn.previous){sn.active=(sn.previous+1)%3;sn.turn=0}
@@ -1468,7 +1757,7 @@ function serpentAI(dt){
  if(sn.label==='地穿ち'&&e.hidden&&clock-sn.begin>=motion.rise){
   const u=clamp((clock-sn.begin-motion.rise)/(motion.land-motion.rise),0,1)
   e.x=motion.exitX+8*u*Math.sin(motion.dir);e.z=motion.exitZ+8*u*Math.cos(motion.dir)
-  if(u===1&&e.hidden){e.hidden=false;move(0,0)}
+  if(u===1&&e.hidden){e.hidden=false;forLiving(p=>p.incoming.settle())}
  }
  if(sn.label&&motion?.radius){
   const age=clock-motion.at,first=motion.keys[0].at,last=motion.keys.at(-1).at
@@ -1482,8 +1771,8 @@ function serpentAI(dt){
   const advance=(motion.reach-.54)*u*u*(3-2*u)
   ;[e.x,e.z]=fieldPoint(motion.lane.x+advance*motion.lane.sn,motion.lane.z+advance*motion.lane.cs)
  }
- if(sn.label==='蛇尾薙ぎ')tailStrike(motion,dt)
- if(sn.label&&motion?.radius)routeStrike(motion,dt)
+ if(sn.label==='蛇尾薙ぎ')forLiving(p=>p.incoming.tailStrike(motion,dt))
+ if(sn.label&&motion?.radius)forLiving(p=>p.incoming.routeStrike(motion,dt))
  for(const q of sn.events)if(!q.done&&clock>=q.at){
   snakeResolve(q)
  }
@@ -1493,7 +1782,7 @@ function serpentAI(dt){
   if(clock<sn.until)return
   if(sn.label==='石槍葬'){coilAttack(motion.ritual?'千年の静寂':'石化の魔眼');return}
   const leave=sn.label==='大蛇落とし'&&!sn.queen
-  sn.label='';e.phase='pursue';e.timer=sn.queen?(sn.angry?queenTempo.enragedRecovery:queenTempo.recovery):.95
+  bossTarget(true);sn.label='';e.phase='pursue';e.timer=sn.queen?(sn.angry?queenTempo.enragedRecovery:queenTempo.recovery):.95
   if(leave){beginExchange(e,true);return}
  }
  if(sn.queen&&!sn.ultimate&&e.hp<=Math.ceil(queenHP/2)){
@@ -1650,10 +1939,11 @@ function iceReset(){
  frost=thaw=immune=slipX=slipZ=0
  Object.assign(enemy,{ice:[],shards:[],landing:null,stormAt:0,zones:[],frozen:0,enraged:false,hidden:false,clone:null,sweep:0,motion:0,paw:0,kind:'',turn:0,stage:0})
 }
-if(wolf)iceReset()
+if(local&&wolf)iceReset()
 function icePlan(k,j=0){
+ const {x,z}=bossTarget()
  const e=enemy,r=e.enraged,dx=x-e.x,dz=z-e.z
- e.kind=k;e.phase='wind';e.walking=false;e.stage=j;e.angle=Math.atan2(dx,dz);e.hit=false
+ e.kind=k;e.phase='wind';e.walking=false;e.stage=j;e.angle=Math.atan2(dx,dz);forLiving(p=>{p.incoming.state(e).hit=false})
  e.sx=e.x;e.sz=e.z;e.tx=x;e.tz=z;e.a=e.angle;e.y=0;e.sweep=0;e.motion=0;e.paw=0
  let wind={dash:.86,claw:j===2?1.04:.72,ring:j?.59:1.05,spires:.84,pack:.85,mist:1.08,eclipse:3.2}[k]
  if(k==='pack'){
@@ -1670,14 +1960,14 @@ function icePlan(k,j=0){
   let dot=e.sx*e.sn+e.sz*e.cs
   e.len=Math.min(Math.hypot(x-e.sx,z-e.sz)+5,Math.sqrt(Math.max(0,dot*dot+196-e.sx**2-e.sz**2))-dot)
  }
- if(k==='mist'){e.lastMist=-Infinity;e.tracked=0;e.pivot=0}
+ if(k==='mist'){forLiving(p=>{p.incoming.state(e).lastMist=-Infinity});e.tracked=0;e.pivot=0}
  if(k==='claw')e.paw=j===2?0:j?1:-1
  if(k==='eclipse'){e.fromX=e.x;e.fromZ=e.z;e.sx=e.sz=0;e.ice=e.ice.filter(p=>p.radius);e.safe=Math.atan2(x,z)+.87;sound('roar',.87,1.38)}
  if(k==='ring'){
   e.radius=(j+1)*roarStep
   if(!j){e.ice=e.ice.filter(p=>p.radius);sound('roar',.78,1.34)}
  }
- e.span=e.timer=wind/wolfRate(e);e.travel=0;attacks.cancel()
+ e.span=e.timer=wind/wolfRate(e);e.travel=0;cancelDodges()
 }
 function onGlaze(p,u,v){
  const a=u-p.x,b=v-p.z,d=Math.hypot(a,b)
@@ -1696,7 +1986,7 @@ function iceRisk(u,v){
 function iceEta(u,v){
  const e=enemy,k=e.kind,dx=u-e.sx,dz=v-e.sz
  if(k==='mist'){
-  if(e.hit||Math.hypot(dx,dz)>=breathRange)return Infinity
+  if(personal(e).hit||Math.hypot(dx,dz)>=breathRange)return Infinity
   const delay=Math.max(0,Math.abs(aimError(u,v))-jet)/turnRate
   if(e.travel+delay*wolfRate(e)>breathDuration)return Infinity
   return Math.max(0,e.timer)+delay
@@ -1706,11 +1996,11 @@ function iceEta(u,v){
 }
 function iceHit(hit,at=clock){
  const e=enemy
- if(e.hit||clock<immune||result)return
+ if(personal(e).hit||clock<immune||result)return
  const before=hp,t=e.timer
  const outcome=attacks.resolve({hit,at,power:e.kind==='eclipse'?2:1})
  if(!outcome)return
- e.hit=true;e.timer=t
+ personal(e).hit=true;e.timer=t
  if(hp<before){
   frost+=38
   if(frost>=100&&!result){
@@ -1736,24 +2026,53 @@ function shatterIce(e){
  }
  if(cracked)sound('slice',.48,1.46)
 }
+function iceEnvironment(dt){frost=Math.max(0,frost-dt*2.4)}
+function iceContact(impact){
+ if(impact===undefined)resolveIce()
+ else iceHit(iceRisk(...attacks.position(impact)),impact)
+}
+function iceTrap(p){
+  const [u,v]=attacks.position(p.start)
+  if(Math.hypot(p.x-u,p.z-v)<p.radius&&p.start>=immune&&!attacks.invulnerable(p.start)){
+   hurt(.45,'氷棘')
+  }
+}
+function iceCharge(from,l,prev){
+ const e=enemy
+ const contact=attacks.charge(e,from,from+(l-prev)/wolfRush(e),prev,l,1,1,1.32)
+ if(contact)iceHit(contact.hit,contact.at)
+}
+function iceBreath(dt,step,turn){
+ const e=enemy,state=personal(e)
+  if(!state.hit&&clock-state.lastMist>.65){
+   const end=clock-dt+step/wolfRate(e),from=Math.max(clock-dt,state.lastMist+.65)
+   const swing=turn*(end-from)/(step/wolfRate(e)||1)
+   const hit=attacks.sector(from,end,e.x,e.z,e.angle-swing,swing,jet,breathRange)
+   let at=hit
+   if(attacks.origin&&iceEta(...attacks.origin)<=0){
+    const delta=aimError(...attacks.origin)+swing
+    at=from+(end-from)*clamp((Math.abs(delta)-jet)/(Math.abs(swing)||1),0,1)
+   }
+   if(at<Infinity)iceHit(hit<Infinity,at)
+   if(state.hit)state.lastMist=clock
+  }
+}
 function iceAI(dt){
  const e=enemy,k=e.kind,r=e.enraged,j=e.stage
- frost=Math.max(0,frost-dt*2.4)
+ forLiving(p=>p.incoming.iceEnvironment(dt))
  e.ice=e.ice.filter(p=>p.end>clock)
  for(const p of e.ice)p.size=clamp((clock-p.start)*6,0,1)*clamp((p.end-clock)*3,0,1)
  e.shards=e.shards.filter(p=>clock-p.t<.56)
  e.zones=e.zones.filter(p=>p.end>clock)
  if(e.phase==='wait')return
  shatterIce(e)
- resolveIce()
+ forLiving(p=>p.incoming.iceContact())
  for(const p of e.ice)if(p.trap&&!p.fired&&clock>=p.start){
   p.fired=true
-  const [u,v]=attacks.position(p.start)
-  if(Math.hypot(p.x-u,p.z-v)<p.radius&&p.start>=immune&&!attacks.invulnerable(p.start)){
-   hurt(.45,'氷棘')
-   if(result)return
-  }
+  forLiving(player=>player.incoming.iceTrap(p))
+  if(result)return
  }
+ const {x,z}=bossTarget()
  const d=Math.hypot(x-e.x,z-e.z)
  if(!r&&e.hp<=maxHP/2&&(e.phase==='recover'||e.phase==='pursue')){
   e.hidden=false;e.clone=null;e.y=0;icePlan('eclipse');return
@@ -1761,7 +2080,7 @@ function iceAI(dt){
  e.timer-=dt
  if(e.phase==='recover'){
   e.motion=Math.max(0,e.motion-dt*3)
-  if(e.timer<=0){e.phase='pursue';e.timer=r?.32:.53;e.kind=''}
+  if(e.timer<=0){bossTarget(true);e.phase='pursue';e.timer=r?.32:.53;e.kind=''}
   return
  }
  if(e.phase==='pursue'){
@@ -1804,7 +2123,7 @@ function iceAI(dt){
    sound('slice',.42,1+j*.14)
   }
   if(k==='dash'||e.clone||k==='mist'){e.phase='rush';e.walking=k==='dash';return}
-  iceHit(iceRisk(...attacks.position(impact)),impact)
+  forLiving(p=>p.incoming.iceContact(impact))
   if(k==='spires')spike(e.tx,e.tz,0,solidLife,spireIce)
   if(k==='pack'){e.y=0;e.hidden=false;e.landing={x:e.x,z:e.z,t:clock}}
   if(k==='eclipse'){
@@ -1821,7 +2140,7 @@ function iceAI(dt){
  if(k==='mist'){
   const step=Math.min(dt*wolfRate(e),breathDuration-prev)
   e.travel+=step
-  if(e.travel<breathDuration&&Math.floor(prev/breathPulse)!==Math.floor(e.travel/breathPulse)){e.hit=false;attacks.cancel()}
+  if(e.travel<breathDuration&&Math.floor(prev/breathPulse)!==Math.floor(e.travel/breathPulse)){forLiving(p=>{p.incoming.state(e).hit=false});cancelDodges()}
   // Track along the shortest arc. Preserve the continuous angle across ±pi.
   const limit=step*turnRate/wolfRate(e)
   const turn=clamp(aimError(x,z),-limit,limit)
@@ -1832,18 +2151,7 @@ function iceAI(dt){
   glaze.from=Math.min(glaze.from,e.tracked-jet)
   glaze.to=Math.max(glaze.to,e.tracked+jet)
   glaze.end=clock+iceLife
-  if(!e.hit&&clock-e.lastMist>.65){
-   const end=clock-dt+step/wolfRate(e),from=Math.max(clock-dt,e.lastMist+.65)
-   const swing=turn*(end-from)/(step/wolfRate(e)||1)
-   const hit=attacks.sector(from,end,e.x,e.z,e.angle-swing,swing,jet,breathRange)
-   let at=hit
-   if(attacks.origin&&iceEta(...attacks.origin)<=0){
-    const delta=aimError(...attacks.origin)+swing
-    at=from+(end-from)*clamp((Math.abs(delta)-jet)/(Math.abs(swing)||1),0,1)
-   }
-   if(at<Infinity)iceHit(hit<Infinity,at)
-   if(e.hit)e.lastMist=clock
-  }
+  forLiving(p=>p.incoming.iceBreath(dt,step,turn))
   if(e.travel>=breathDuration)done()
   return
  }
@@ -1856,8 +2164,7 @@ function iceAI(dt){
   shatterIce(e)
  }
  const from=clock-dt
- const contact=attacks.charge(e,from,from+(l-prev)/wolfRush(e),prev,l,1,1,1.32)
- if(contact)iceHit(contact.hit,contact.at)
+ forLiving(p=>p.incoming.iceCharge(from,l,prev))
  if(l>=e.len){e.clone=null;done()}
 }
 // Sample an analytic plume so the game clock, including JUST slow motion,
@@ -2075,9 +2382,10 @@ function healthMeter(fill,trail){
   trail.style.transform='scaleX('+Math.min(1,remaining)+')'
  }
 }
-const showLife=healthMeter($('life'),$('lifeTrail'))
-const showEnemyLife=healthMeter($('enemyLife'),$('enemyTrail'))
+const showLife=local&&healthMeter($('life'),$('lifeTrail'))
+const showEnemyLife=local&&healthMeter($('enemyLife'),$('enemyTrail'))
 function display(){
+ if(!local)return
  displayTrait()
  showLife(hp,loadout.hp,clock)
  showEnemyLife(enemy.hp,medusa&&sn.queen?queenHP:maxHP,clock)
@@ -2103,7 +2411,6 @@ function display(){
  if(mirror&&enemy.phase!=='wait')$('tell').textContent=glassHint()
  $('tell').classList.toggle('danger',warning)
 }
-let finale=null
 function startFinale(){
  const angle=train?0:enemy.angle
  finale={start:performance.now(),t:0,angle,y:enemy.y,pos:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,parts:[],sparks:[]}
@@ -2204,11 +2511,16 @@ function finalFrame(){
 }
 function finish(text){
  if(result)return
+ if(!solo){result=text;return}
+ showOutcome(text)
+}
+function showOutcome(text){
  window.battleAudio?.stopMusic()
  $('loot').innerHTML=''
- if(text==='勝利'&&typeof Forge!=='undefined')Forge.result(bossIndex,hero,hp,loadout.hp,mode,fight)
- if(text==='敗北'&&typeof Forge!=='undefined')Forge.defeat(bossIndex,hero,mode,fight)
- if(mode===2){
+ if(room)partyOutcome(text)
+ if(!room&&text==='勝利'&&typeof Forge!=='undefined')Forge.result(bossIndex,hero,hp,loadout.hp,mode,fight)
+ if(!room&&text==='敗北'&&typeof Forge!=='undefined')Forge.defeat(bossIndex,hero,mode,fight)
+ if(mode===2&&!room){
   const retry=$('retry')
   const count=Forge.read().seals[bossIndex]
   retry.disabled=!count
@@ -2249,7 +2561,7 @@ function eta(u,v){
   const a=e.rail
   if(a.kind==='doors')return a.wind+.12*Math.floor(v-.25)-a.t
   if(a.kind==='crowd'){
-   const i=a.waves.findIndex(w=>!w.done)
+   const i=a.waves.findIndex(w=>!personal(w).done)
    return i<0?Infinity:(v+12-.58)/15+i*.94-a.t
   }
  }
@@ -2258,7 +2570,7 @@ function eta(u,v){
 }
 const BREATH=.66*2.5
 const reach=k=>k==='fire'?9:k==='bite'?3.05:RANGE
-const cone=k=>k==='fire'?.46:k==='bite'?.86:Math.acos(.16)
+const cone=k=>k==='fire'?.46:k==='bite'?.86:oniReach.halfAngle
 function danger(u=x,v=z){
  if(mirror)return glassETA(u,v)<Infinity
  if(medusa)return snakeETA(u,v)<Infinity
@@ -2278,11 +2590,11 @@ function danger(u=x,v=z){
  let a=u-e.x,b=v-e.z,d=Math.hypot(a,b)
  return d<=reach(e.kind)&&a*e.sn+b*e.cs>=d*Math.cos(cone(e.kind))
 }
-function parrySuccess(){
- riposte=true;glint=0;gold=true;slow=.28
+function parrySuccess(perfect){
+ riposte=true;glint=0;gold=perfect;startSlow(.28)
  counter=buffered=false
  sound('just',1,1.16);sound('slice',.8,1.36)
- notice('パリィ成功　反撃！',1.05)
+ notice(perfect?'極・ジャストパリィ　反撃！':'パリィ成功　反撃！',1.05)
 }
 function dodgeSuccess(perfect){
   fight.just++
@@ -2297,7 +2609,8 @@ function dodgeSuccess(perfect){
   else ct=Math.max(0,ct-5)
   glint=0;gold=perfect
   sound('swish',.36,.68);sound('just',perfect?1:.86,perfect?1.18:1)
-  slow=SLOW_DURATION;notice(perfect?'極・ジャスト回避　CTリセット':ctBefore>0?(ct===0?'ジャスト回避　CT回復':'ジャスト回避　CT −5秒'):'ジャスト回避')
+  startSlow(SLOW_DURATION);notice(perfect?'極・ジャスト回避　CTリセット':ctBefore>0?(ct===0?'ジャスト回避　CT回復':'ジャスト回避　CT −5秒'):'ジャスト回避')
+  if(!solo)return
   if(train||enemy.phase==='rush'||enemy.kind==='sky')enemy.recovery=perfect?1.62:1.26
   else enemy.timer=perfect?1.62:1.26
 }
@@ -2305,27 +2618,20 @@ function recover(over,hit=true){
  const e=enemy
  e.phase='recover';e.timer=e.recovery;e.cut=clock
  if(hit){
-  if(e.kind==='fire')sound('fire',.9,.72)
-  else if(e.kind==='jump')sound('slam',.85,.83)
-  else sound('swish',.75,.62)
-  const outcome=attacks.resolve({at:clock+over})
+  if(e.kind==='fire')playCue('fire',.9,.72)
+  else if(e.kind==='jump')playCue('slam',.85,.83)
+  else playCue('swish',.75,.62)
+  forLiving(p=>p.incoming.resolveImpact(clock+over))
   if(e.kind==='fire'){
    e.breathDuration=BREATH
-   e.resolved=['just','parry','damage'].includes(outcome)
    // Preserve the recovery time after the last flames, including dodge bonuses.
    e.timer+=BREATH-.66
   }
  }
- attacks.cancel()
- // Resolve the landing against the arena rim without trapping the player.
- move(0,0)
- const gap=Math.hypot(x-e.x,z-e.z)
- if(gap<1.309){
-  const r=Math.hypot(x,z)||1
-  e.x=x-1.31*x/r;e.z=z-1.31*z/r
- }
+ cancelDodges()
+ forLiving(p=>p.incoming.settleLanding())
 }
-function pick(d,last,roll=Math.random()){
+function pick(d,last,roll=bossRoll()){
  if(dragon){
   if(last!=='sky'&&roll<(d>4?.57:.27))return 'sky'
   if(d>4)return 'fire'
@@ -2368,21 +2674,22 @@ function burn(){
 const railOrder=['line','stamp','cross','crowd','brake','doors']
 const railName={line:'直線突進！',stamp:'検札スタンプ！',cross:'横一文字！',crowd:'駆け込み乗車はおやめください！',brake:'急ブレーキ！',doors:'ドア閉鎖！'}
 function trainRisk(a,u,v){
- if(!a||a.done)return false
+ if(!a||(a.kind==='doors'?personal(a).done:a.done))return false
  if(a.kind==='stamp')return Math.hypot(u-a.x,v-a.z)<2.22
  if(a.kind==='line')return Math.abs(u-a.x)<1.625
  if(a.kind==='cross')return Math.abs(v-a.z)<1.8
- if(a.kind==='crowd')return a.waves.some((w,i)=>!w.done&&Math.abs(u-w.gap)>1.39&&Math.abs(-12+15*(a.t-.94*i)-v)<3.65)
+ if(a.kind==='crowd')return a.waves.some((w,i)=>!personal(w).done&&Math.abs(u-w.gap)>1.39&&Math.abs(-12+15*(a.t-.94*i)-v)<3.65)
  if(a.kind==='doors')return eta(u,v)>-.21
  return false
 }
 function beginRail(e){
+ const {x,z}=bossTarget()
  const kind=railOrder[e.turn++%6]
  const a=e.rail={kind,t:0,wind:e.hp/maxHP<14/26?.515:.67,x:clamp(x,-2.8,2.8),z,from:e.x,next:0}
- e.kind=kind;e.phase='wind';attacks.cancel()
+ e.kind=kind;e.phase='wind';cancelDodges()
  if(kind==='line')a.x=clamp(x,-2.375,2.375)
  if(kind==='crowd'){
-  a.waves=Array.from({length:4},(_,i)=>({gap:i%2?0:Math.random()<.5?-2:2,done:false}))
+  a.waves=Array.from({length:4},(_,i)=>({gap:i%2?0:bossRoll()<.5?-2:2,done:false}))
   sound('whistle',.59,1)
  }else if(kind==='brake'){a.wind=1.1;sound('swish',.7,.42)}
  else if(kind==='doors'){a.wind+=.58;sound('whistle',.46,.8)}
@@ -2421,6 +2728,43 @@ function firstDoorContact(r,dt){
  }
  return Infinity
 }
+function railContact(a,r,f,dt){
+ const k=a.kind
+ function contact(hit,over=0){
+  attacks.resolve({at:clock-over,hit})
+ }
+ if(k==='crowd'){
+  for(const [i,w] of a.waves.entries()){
+   const depth=-12+(a.t-i*.94)*15
+   const [,z0]=attacks.position(clock-dt)
+   const before=depth-15*dt-z0+.58,after=depth-z+.58
+   if(!personal(w).done&&(before>=0||after>=0)){
+    const over=before>=0?dt:dt*after/(after-before)
+    const [u]=attacks.position(clock-over)
+    personal(w).done=true;contact(Math.abs(u-w.gap)>1.39,over)
+   }
+  }
+
+ }else if(k==='brake'){
+  z=Math.max(.5,z-dt*13.2*(1-f))
+
+ }else if(k==='doors'){
+  const row=clamp(Math.floor(z-.25),0,7)
+  const age=r-.12*row
+
+  const touching=Math.abs(x)+.18>=railGap(age)
+  const at=!personal(a).pending&&!personal(a).done?firstDoorContact(r,dt):Infinity
+  if(at<Infinity){
+   if(attacks.doorContact(at))personal(a).pending=at
+   else{contact(true,clock-at);personal(a).done=true}
+  }else if(personal(a).pending&&!attacks.invulnerable()){
+   if(touching){attacks.cancel();contact(true)}
+   else attacks.resolve({at:personal(a).pending,hit:false})
+   personal(a).pending=0;personal(a).done=true
+  }
+ }else contact(trainRisk(a,...attacks.position(clock-r)),r)
+}
+
 function railAI(dt){
  const e=enemy
  if(e.phase==='wait')return
@@ -2432,40 +2776,12 @@ function railAI(dt){
  a.t+=dt
  const r=a.t-a.wind,f=clamp(a.t/a.wind,0,1)
  e.timer=-r
- const end=()=>{e.rail=null;e.phase='recover';e.timer=0;e.y=0;e.z=RAIL_HOME;attacks.cancel()}
- function contact(hit,over=0){
-  attacks.resolve({at:clock-over,hit})
- }
- if(k==='crowd'){
-  for(const [i,w] of a.waves.entries()){
-   const depth=-12+(a.t-i*.94)*15
-   const [,z0]=attacks.position(clock-dt)
-   const before=depth-15*dt-z0+.58,after=depth-z+.58
-   if(!w.done&&(before>=0||after>=0)){
-    const over=before>=0?dt:dt*after/(after-before)
-    const [u]=attacks.position(clock-over)
-    w.done=true;contact(Math.abs(u-w.gap)>1.39,over)
-   }
-  }
-  if(a.t>3*.94+24/15)end()
- }else if(k==='brake'){
-  z=Math.max(.5,z-dt*13.2*(1-f))
-  if(r>=0){end();beginRail(e)}
- }else if(k==='doors'){
-  const row=clamp(Math.floor(z-.25),0,7)
-  const age=r-.12*row
-  if(r>=.12*a.next&&a.next<8){sound('door',.54,1);a.next++}
-  const touching=Math.abs(x)+.18>=railGap(age)
-  const at=!a.pending&&!a.done?firstDoorContact(r,dt):Infinity
-  if(at<Infinity){
-   if(attacks.doorContact(at))a.pending=at
-   else{contact(true,clock-at);a.done=true}
-  }else if(a.pending&&!attacks.invulnerable()){
-   if(touching){attacks.cancel();contact(true)}
-   else attacks.resolve({at:a.pending,hit:false})
-   a.pending=0;a.done=true
-  }
-  if(r>1.54)end()
+ const end=()=>{e.rail=null;e.phase='recover';e.timer=0;e.y=0;e.z=RAIL_HOME;cancelDodges();bossTarget(true)}
+ if(k==='crowd'||k==='brake'||k==='doors'){
+  if(k==='doors'&&r>=.12*a.next&&a.next<8){sound('door',.54,1);a.next++}
+  forLiving(p=>p.incoming.railContact(a,r,f,dt))
+  if(k==='crowd'&&a.t>3*.94+24/15||k==='doors'&&r>1.54)end()
+  if(k==='brake'&&r>=0){end();beginRail(e)}
  }else{
   if(k==='stamp'){
    const j=clamp((f-.16)/.84,0,1),back=clamp((r-.12)/.56,0,1)
@@ -2473,7 +2789,7 @@ function railAI(dt){
    e.y=r<0?18.4*j*(1-j):7.4*back*(1-back)
   }else if(r<0)e.x+=(a.x-e.x)*Math.min(1,dt*boss.speed)
   if(r>=0&&!a.done){
-   contact(trainRisk(a,...attacks.position(clock-r)),r);a.done=true
+   forLiving(p=>p.incoming.railContact(a,r,f,dt));a.done=true
    sound(k==='stamp'?'slam':'swish',.8,k==='stamp'?.86:.58)
   }
   if(k==='line'){
@@ -2514,8 +2830,9 @@ function ai(dt){
  if(wolf)return iceAI(dt)
  if(train)return railAI(dt)
  const e=enemy
+ const {x,z}=bossTarget()
  const a=x-e.x,b=z-e.z,d=Math.hypot(a,b)||.001
- if(e.phase==='wait')return
+ if(e.phase==='wait'||party&&seat&&!timeline&&e.phase==='pursue')return
  e.timer-=dt
  if(e.phase==='pursue'){
   e.angle=Math.atan2(a,b)
@@ -2536,8 +2853,9 @@ function ai(dt){
    e.x+=step*a/d;e.z+=step*b/d
   }else if(e.timer<=1e-9){
    e.turn++;e.plan=null;e.kind=kind;e.phase='wind';e.span={sky:1.45,tail:1.02,fire:1.12,bite:.68,sweep:.75,rush:.88,jump:1.28}[kind];e.timer=e.span
-   attacks.cancel();e.sx=e.x;e.sz=e.z;e.sn=a/d;e.cs=b/d;e.tx=x;e.tz=z;e.progress=0
-   e.resolved=false;e.recovery=kind==="fire"?1.38:.96
+   cancelDodges();e.sx=e.x;e.sz=e.z;e.sn=a/d;e.cs=b/d;e.tx=x;e.tz=z;e.progress=0
+   forLiving(p=>{p.incoming.state(e).resolved=false})
+   e.recovery=kind==="fire"?1.38:.96
    e.length=Math.min(2*(d+2.6),room)
    if(kind==='sky'){
     planSky(e,x,z)
@@ -2557,7 +2875,7 @@ function ai(dt){
    if(e.timer<=0){
     c.at=clock+e.timer;embers.push(c)
     sound('fire',.55,1.28+e.index*.045)
-    attacks.resolve({at:c.at});e.index++
+    forLiving(p=>p.contact({at:c.at}));e.index++
     if(e.index===e.line.length){e.phase='landing';e.timer=.55}
     else{e.timer+=INTERVAL;e.span=INTERVAL}
    }
@@ -2569,33 +2887,31 @@ function ai(dt){
   }
   if(e.timer<=0){
    if(e.kind!=='rush')return recover(e.timer)
-   sound('swish',.53,.5);e.phase='rush';e.timer+=e.length/SPEED
+   playCue('swish',.53,.5);e.phase='rush';e.timer+=e.length/SPEED
   }
  }else if(e.phase==='recover'){
-  if(e.kind==='fire'&&!e.resolved){
-   const from=Math.max(clock-dt,pirate?-Infinity:attacks.inputAt+.32+1e-9)
-   const at=attacks.sector(from,Math.min(clock,e.cut+BREATH),e.x,e.z,Math.atan2(e.sn,e.cs),0,cone('fire'),reach('fire'))
-   if(at<Infinity){attacks.resolve({hit:true,at});e.resolved=true}
-  }
-  if(e.timer<=1e-9){e.phase='pursue';e.timer=legacyDuration(.38)}
+  if(e.kind==='fire')forLiving(p=>p.incoming.breathContact(dt))
+  if(e.timer<=1e-9){bossTarget(true);e.phase='pursue';e.timer=legacyDuration(.38)}
  }
  if(e.phase==='rush'){
   const next=Math.min(e.length,e.length-e.timer*SPEED)
   const end=clock+Math.min(0,e.timer)
-  const contact=!e.resolved&&attacks.charge(e,end-(next-e.progress)/SPEED,end,e.progress,next,.15,1.31,WIDTH)
+  const prev=e.progress
   e.progress=next
   e.x=e.sx+e.sn*e.progress;e.z=e.sz+e.cs*e.progress
-  if(contact&&attacks.resolve(contact))e.resolved=true
+  forLiving(p=>p.incoming.rushContact(end,prev,next))
   if(e.timer<=0)recover(0,false)
  }
 }
 const combat=()=>clip===9||clip===8||clip>=1&&clip<=4
 function clear(){
  if(kongo)releaseGuard()
- nextHit=false;resumeStage=0;counter=false;buffered=false;dx=dz=0;joy=null;holding=false;request='';keys.clear()
- knob.style.transform='';document.querySelectorAll('#act button').forEach(b=>b.classList.remove('down'))
+ nextHit=false;resumeStage=0;counter=false;buffered=false;dx=dz=0;holding=false;request='';controls?.reset()
+ if(!local)return
+ document.querySelectorAll('#act button').forEach(b=>b.classList.remove('down'))
 }
-function reset(){
+function resetPlayer(){
+ contacts=new WeakMap()
  lancePoint=null;shockAt=guardFlashAt=-Infinity
  pending=0;previous=null
  butterflyAt=-Infinity
@@ -2604,9 +2920,19 @@ function reset(){
  soulRemainder=traitUntil=traitBonus=0
  fight=newFight()
  wound=null
+ resetShadow()
+ clip=10;time=stageNo=actionAge=releaseAt=resumeUntil=0
+ lock=gold=false;frost=thaw=immune=slipX=slipZ=0
+ Object.assign(guardState,{held:false,start:-Infinity,contact:-Infinity,kind:'guard',spent:false,moving:false})
+ riposte=false;waves.length=storms.length=0
+ nextBurn=0;clear();x=z=stop=hits=damage=expires=0;heading=facing=pi;particles=[];ready=false
+ yawSpeed=zoom=0;glint=1;camYaw=arenaSpec.yaw??.28;slow=0;buffered=false;hp=loadout.hp;ct=noticeEnd=bonusEnd=0;attacks.reset()
+ z=arenaSpec.playerZ??0
+}
+function reset(){
+ for(const member of players)member.reset()
  if(mirror){hallView=hallNormal=null;Object.assign(mirrorState,newGlass());enemy.hidden=false}
  if(medusa)snakeReset()
- resetShadow()
  restoreFinale()
  if(mode===2){
   if(result)window.location.reload()
@@ -2614,32 +2940,14 @@ function reset(){
  }
  if(medusa)window.battleAudio?.serpentPhase(false)
  window.battleAudio?.startMusic()
- riposte=false;waves.length=storms.length=0
- embers=[];nextBurn=0;clear();x=z=stop=hits=damage=expires=0;heading=facing=pi;particles=[];ready=false
- yawSpeed=zoom=0;glint=1;camYaw=arenaSpec.yaw??.28;slow=0;buffered=false;hp=loadout.hp;ct=clock=noticeEnd=bonusEnd=0;attacks.reset();result=''
- Object.assign(enemy,{rail:null,x:spawnX,z:spawnZ,angle:-.4,hp:maxHP,phase:'wait',timer:0,flash:0,turn:0,plan:null,walking:false,y:0,kind:medusa?'snake':'sweep'})
- z=arenaSpec.playerZ??0
+ embers=[];clock=0;result=''
+ Object.assign(enemy,{targetId:0,rail:null,x:spawnX,z:spawnZ,angle:-.4,hp:maxHP,phase:'wait',timer:0,flash:0,turn:0,plan:null,walking:false,y:0,kind:medusa?'snake':'sweep'})
  if(wolf)iceReset()
  foeTrail=[];$('over').hidden=true;display()
 }
-$('restart').onclick=$('retry').onclick=reset
-function stickMove(e){
- if(joy!==e.pointerId)return
- const r=stick.getBoundingClientRect(),u=e.clientX-r.left-r.width/2,v=e.clientY-r.top-r.height/2
- const len=Math.hypot(u,v),k=Math.max(len,r.width*.39)
- dx=u/k;dz=v/k;knob.style.transform='translate('+dx*r.width*.33+'px,'+dz*r.height*.33+'px)'
-}
-// Pointer events handle battle controls; suppress the subsequent touch gesture
-// on these surfaces so rapid taps cannot trigger native double-tap zoom.
-function blockBattleZoom(e){if(e.cancelable)e.preventDefault()}
-for(const id of ['stage','stick','hit','evade','tech']){
- $(id).addEventListener('touchend',blockBattleZoom,{passive:false})
-}
-stick.onpointerdown=e=>{e.preventDefault();if(joy!==null)return;joy=e.pointerId;stick.setPointerCapture(joy);stickMove(e)}
-stick.onpointermove=stickMove
-stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(joy===e.pointerId){joy=null;dx=dz=0;knob.style.transform=''}}
+if(local&&!room)$('restart').onclick=$('retry').onclick=reset
 function press(id,on){
- $(id).classList.toggle('down',on)
+ if(local)$(id).classList.toggle('down',on)
  if(kongo&&id==='evade'){guardButton(on);return}
  if(kongo&&guardState.held)return
  if(id==='hit'){
@@ -2650,29 +2958,20 @@ function press(id,on){
  if(!pirate&&on&&id==='tech'&&clip===1&&ct===0&&clock<bonusEnd)buffered=true
  if(on&&!result&&(id==='evade'||!ready||!combat())&&!(id==='tech'&&ct>0))request=id
 }
-for(let id of ['hit','evade','tech']){
- const el=$(id)
- el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);press(id,true)}
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>press(id,false)
- el.oncontextmenu=e=>e.preventDefault()
-}
-const bindings={KeyJ:'hit',Space:'hit',ShiftLeft:'evade',ShiftRight:'evade',KeyE:'tech'}
-window.onkeydown=e=>{
- if(cinematic&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();endIntro();return}
- if(e.altKey||e.ctrlKey||e.metaKey)return
- if(bindings[e.code]||e.code.startsWith('Arrow'))e.preventDefault()
- if(e.repeat)return
- keys.add(e.code);if(bindings[e.code])press(bindings[e.code],true)
-}
-window.onkeyup=e=>{keys.delete(e.code);if(bindings[e.code])press(bindings[e.code],false)}
-window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear)
+if(local)controls=bindBattleControls({
+ surface:$('stage'),pad:stick,knob,buttons:{hit:$('hit'),evade:$('evade'),tech:$('tech')},
+ move(u,v){dx=u;dz=v},press,cancel:clear,
+ intro(){if(!cinematic)return false;endIntro();return true}
+})
 let actionAge=0,releaseAt=0
 function switchTo(i,blend=true){
  actionAge=releaseAt=0
  if(kasumi&&i!==8)resetShadow()
  if(i!==9&&!(request==='hit'&&!ready))nextHit=false
  if(i===1||i===8||i===9)resumeStage=0
- select(i,blend);playing=false;stageNo=i===9?1:0
+ if(local){select(i,blend);playing=false}
+ else if(!kongo&&!higan&&!pirate&&(!heavyHero&&!kasumi||i===1))samples[i]??=playerMotion().sample(i===10?12:i)
+ clip=i;time=0;stageNo=i===9?1:0
 }
 // Newly formed pillars also displace stationary players. Resolve contact
 // along the surface, searching around the rim if another pillar blocks it.
@@ -2698,7 +2997,7 @@ function resolveIce(){
  }
 }
 function move(u,v){
- if(mirror&&mirrorState.bound>clock)return
+ if(mirror&&personal(mirrorState).bound>clock)return
  if(kasumi&&shadow.cross&&!shadow.landed)return
  if(wolf&&Math.hypot(u,v)>.22){
   const n=Math.ceil(Math.hypot(u,v)/.22)
@@ -2716,9 +3015,10 @@ function move(u,v){
  if(medusa)pushStone()
  if(wolf)resolveIce()
 }
+const attackScale=kasumi?.9:1
 function impact(value,radius,all,hitStop=(all||kasumi)?0:.038,source='',origin=null){
  if(result||mirror&&mirrorState.flip>clock||medusa&&sn.transition)return
- const raw=value
+ const raw=value*attackScale
 
  // Melee uses its original arc. Ranged single hits already resolved their
  // collision in flight, while a tornado pulses around its own fixed center.
@@ -2745,15 +3045,26 @@ function impact(value,radius,all,hitStop=(all||kasumi)?0:.038,source='',origin=n
   if(hit.critical)sound('critical',.95,1+.025*(hits%3))
   sound('slice',hit.critical?.28:heavy?.94:all?.58:.76,heavy?.88:all?1.16+.07*(hits%3):value===32?1.08:1.21)
   if(heavy)sound('slam',.29,1.4)
-  const before=p.hp
-  p.hp=Math.max(mirror&&p===enemy&&!mirrorState.inverted?Math.floor(maxHP/2):medusa&&sn.queen&&!sn.angry?Math.ceil(queenHP/2):0,p.hp-value);p.flash=clock+.14;stop=legacyDuration(hitStop)
-  absorbSoul(before-p.hp,source)
-  fight.damage+=before-p.hp
+  // Compute the same hit, absorption, hit stop and score on each seat.
+  // Only the host commits the change to shared HP.
+  const floor=mirror&&p===enemy&&!mirrorState.inverted?Math.floor(maxHP/2):medusa&&sn.queen&&!sn.angry?Math.ceil(queenHP/2):0
+  const remaining=Math.max(floor,p.hp-value),dealt=p.hp-remaining
+  if(timeline&&p!==enemy){
+   glassEvent([1,p.id,dealt])
+   addImpact(p,hit,raw,value)
+   stop=legacyDuration(hitStop)
+   continue
+  }
+  if(!party||!seat)p.hp=remaining
+  p.flash=clock+.14;stop=legacyDuration(hitStop)
+  absorbSoul(dealt,source)
+  fight.damage+=dealt
   fight.peak=Math.max(fight.peak,value)
   if(clock>expires)hits=damage=0
   hits++;damage+=value;expires=clock+2.2
-  $('hits').textContent=hits;$('damage').textContent='　'+damage+' ダメージ'
-  particles.push({p,t:clock,critical:hit.critical,raw,value,x,z,side:hits%2?1:-1});if(!p.hp&&p!==enemy){breakDouble(p);continue}
+  if(local){$('hits').textContent=hits;$('damage').textContent='　'+damage+' ダメージ'}
+  addImpact(p,hit,raw,value)
+  if(!p.hp&&p!==enemy){breakDouble(p);continue}
   if(!p.hp&&(!medusa||sn.queen))finish('勝利')
  }
 }
@@ -2761,7 +3072,7 @@ function impact(value,radius,all,hitStop=(all||kasumi)?0:.038,source='',origin=n
 // displacement in enemy-relative space, including the conductor's dash.
 const waterRelease=1.56
 function shoot(water=false){
- waves.push({x,z,u:Math.sin(heading),v:Math.cos(heading),d:0,ex:aimTarget().x,ez:aimTarget().z,shot:true,water,riposte:riposte&&!water})
+ waves.push({x,z,u:Math.sin(heading),v:Math.cos(heading),d:0,ex:aimTarget().x,ez:aimTarget().z,shot:true,water,riposte:riposte&&gold&&!water})
  sound(water?'fire':'slam',water?.78:.64,water?1.32:1.65)
  sound('swish',water?.68:.28,water?.8:1.6)
 }
@@ -2793,8 +3104,8 @@ function fly(dt){
   }else if(w.d>=range)waves.splice(j,1)
  }
 }
-function drawWaves(){
- for(let w of waves){
+function drawWaves(list=waves){
+ for(let w of list){
   let [,,k,depth]=screen(w.x,w.z,1)
   if(depth<1.8)continue
   if(w.shot){
@@ -2807,24 +3118,70 @@ function drawWaves(){
    if(w.water)waterOrb(a,b,k*.34,w.d)
    ctx.restore();continue
   }
-  let tilt=[-.52,.52,.05][w.i],span=(w.i===2?1.6:1.19)*Math.min(1,.42+w.d*.72)
-  function point(q,trail,h=0){
-   const across=q*span,back=.64*q*q+trail
-   return screen(w.x-w.v*across-w.u*back,w.z+w.u*across-w.v*back,1+q*tilt+h)
-  }
-  ctx.save();ctx.globalAlpha=Math.min(1,(11-w.d)*.75)
-  ctx.globalCompositeOperation='lighter'
-  let arc=d=>Array.from({length:29},(_,j)=>{let q=j/14-1;return point(q,d*(1-q*q),-d*.17*(1-q*q))})
-  const edge=arc(0)
-  for(let [d,col] of [[.83,'#17c58248'],[.43,'#29efa88a'],[.13,'#baffdbcc']])path(ctx,edge.concat(arc(d).reverse()),col)
-  path(ctx,edge,'#edffdf',Math.max(1.5,k*.019))
-  path(ctx,arc(.6),'#66ffc3be',1.3)
-  for(let j=0;j<13;j++){
-   let q=Math.sin(53*j+w.d*.14),l=(.13*j+w.d*.73)%1.85,h=Math.sin(j*131)*.26
-   path(ctx,[point(q,l,h),point(q*.96,l+.21,h+.032),point(q*.99,l+.13,h-.013)],j%3?'#aaffdfcc':'#ffe78cff')
-  }
-  ctx.restore()
+  drawWindWave(w,k)
  }
+}
+// Screen-space ink on the projected flight plane. Phase is distance-based,
+// so the whole wake freezes on hit stop and follows render interpolation.
+function drawWindWave(w,k){
+ const finisher=w.i===2,tilt=[-.52,.52,.05][w.i]
+ const span=(finisher?1.6:1.19)*Math.min(1,.42+w.d*.72)
+ const phase=w.d*2.7+w.i*2,fade=Math.min(1,(11-w.d)*.75)
+ const wake=Math.min(1,w.d*.86),power=finisher?1.24:1
+ function point(q,lag=0,rise=0){
+  const across=q*span,back=.82*q*q+lag
+  return screen(w.x-w.v*across-w.u*back,w.z+w.u*across-w.v*back,1+q*tilt+rise)
+ }
+ // Shared pointed ends and a translucent emerald belly behind the white edge.
+ const rim=[],body=[],light=[],core=[]
+ for(let j=0;j<=32;j++){
+  const q=j/16-1,s=(1-q*q)*power
+  rim.push(point(q,0,.09*s))
+  body.push(point(q,s*(.76+.09*Math.sin(phase+q*8)),-.19*s))
+  light.push(point(q,.36*s,-.095*s))
+  core.push(point(q,.096*s,.022*s))
+ }
+ ctx.save()
+ ctx.globalAlpha=fade
+ ctx.lineJoin='round'
+ path(ctx,rim.concat(body.reverse()),'#006c54bf')
+ path(ctx,rim.concat(light.reverse()),'#00d58fd9')
+ ctx.globalCompositeOperation='lighter'
+ path(ctx,rim.concat(core.reverse()),'#b8ffbfde')
+ ctx.shadowBlur=Math.min(15,k*.12);ctx.shadowColor='#27ffb0'
+ path(ctx,rim,'#eaffda',Math.max(1.4,k*.018*power))
+ ctx.shadowBlur=0
+ // Split the slipstream into tapered filaments curling away from either tip.
+ for(let i=0;i<(finisher?6:4);i++){
+  const sign=i%2?1:-1,band=i>>1,outer=[],inner=[]
+  for(let j=0;j<=16;j++){
+   const u=j/16,swirl=Math.sin(phase+u*5+band*2.4+sign)
+   const q=sign*(1-.035*band-u*(1.44-.26*band)+u*.046*swirl+(band===2?.06*sign*u:0))
+   const lag=(.23+.34*band+u*.56+.14*swirl)*u*wake
+   const y=u*(.15*swirl+(band===2?.19*sign:-.13))
+   const width=Math.sin(Math.PI*u)*(.026+band*.009)*power
+   outer.push(point(q,lag,y))
+   inner.push(point(q,lag+width,y-width))
+  }
+  path(ctx,outer.concat(inner.reverse()),['#83ffe8dc','#45fdb796','#e2ff96c0'][band])
+ }
+ // Tiny tumbling leaves and glints peel off into the wake.
+ for(let i=0;i<(finisher?23:15);i++){
+  const age=(i*.618034+w.d*.39)%1,a=i*17+phase*.7
+  const q=Math.sin(i*41+w.i)*(.79+.28*age)
+  const tail=wake*age*1.56,h=age*(.34*Math.sin(i*13)+.16*Math.sin(a))
+  const [x0,y0,,depth]=point(q,tail,h)
+  if(depth<.55)continue
+  const size=Math.max(1.3,k*.06)*power*Math.sin(Math.PI*age)*wake
+  const dx=size*Math.cos(a),dy=size*Math.sin(a)
+  ctx.globalAlpha=fade*(1-age*.7)
+  path(ctx,[[x0-dx,y0-dy],[x0+dy*.41,y0-dx*.41],[x0+dx,y0+dy],[x0-dy*.17,y0+dx*.17]],i%4?'#84ffc9':'#ffec7c')
+  if(i%4===0){
+   path(ctx,[[x0-size,y0],[x0+size,y0]],'#eaffb9',1)
+   path(ctx,[[x0,y0-size*1.6],[x0,y0+size*1.6]],'#ffface',1)
+  }
+ }
+ ctx.restore()
 }
 const storms=[]
 function cast(){
@@ -2860,8 +3217,8 @@ function whirl(dt){
   if(elapsed>1.31)storms.splice(j,1)
  }
 }
-function drawStorms(){
- for(const w of storms){
+function drawStorms(list=storms){
+ for(const w of list){
   let [, ,k,depth]=screen(w.x,w.z,1)
   if(depth<1.7)continue
   const locked=w.hit!==null,age=w.age,elapsed=age-w.hit
@@ -2907,21 +3264,44 @@ function attackStart(walking,u,v,skill=false){
   time=chainEnd[resume-1]
  }
 }
+// All players sample controls at the same instant. Integration and
+// projectile updates see the same end time; the boss ticks once per step.
 function update(dt){
  if(!admitted||result)return
- if(mirror&&mirrorState.flip>clock){
-  if(kongo)releaseGuard()
-  clock+=dt;ct=Math.max(0,ct-dt);request='';holding=false;display();return
+ const flipping=mirror&&mirrorState.flip>clock
+ for(const p of players)p.beginStep(dt,flipping)
+ if(solo&&intent.active){
+  const slowed=Math.min(dt,slow)
+  slow-=slowed;dt-=slowed*(1-SLOW_RATE)
  }
- if(enemy.phase!=='wait')fight.seconds+=dt
- attacks.track(clock,x,z)
- if(medusa&&(clock<sn.stone||sn.transition)||wolf&&clock<thaw){
-  if(kongo)releaseGuard()
-  clock+=dt;ct=Math.max(0,ct-dt);request='';holding=false;ai(dt);attacks.stepAt=Infinity;display();return
+ clock+=dt
+ for(const p of players)if(!result)p.advanceAction(dt)
+ if(timeline)prepareBossStep()
+ if(!flipping&&!result)ai(dt)
+ if(timeline)finishBossStep()
+ for(const p of players)p.finishStep(dt)
+ if(embers.length&&(intent.active||!solo))forLiving(p=>p.incoming.burn())
+ if(local&&intent.active){
+  for(const [j,pip] of [...$('pips').children].entries())pip.classList.toggle('lit',j<stageNo)
  }
- if(!ready){for(let i of (kongo||higan?[]:kasumi?[1]:pirate?[]:heavyHero?[1]:[9,11,8,1,5]))if(!cache[i])cache[i]=M.sample(i);switchTo(10,false);ready=true}
- const held=(a,b)=>Number(keys.has(a)||keys.has(b))
- let u=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),v=dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp')
+ display()
+}
+let actionLimit=1
+const intent={active:false,u:0,v:0,walking:false}
+function beginStep(dt,flipping){
+ intent.active=false
+ if(!solo&&!hp)return
+ if(!flipping){
+  if(enemy.phase!=='wait')fight.seconds+=dt
+  attacks.track(clock,x,z)
+ }
+ if(flipping||medusa&&(clock<personal(sn).stone||sn.transition)||wolf&&clock<thaw){
+  if(kongo)releaseGuard()
+  ct=Math.max(0,ct-dt);request='';holding=false;return
+ }
+ intent.active=true
+ if(!ready){if(local)for(let i of (kongo||higan?[]:kasumi?[1]:pirate?[]:heavyHero?[1]:[9,11,8,1,5]))if(!cache[i])cache[i]=M.sample(i);switchTo(10,false);ready=true}
+ let u=dx,v=dz
  const len=Math.hypot(u,v),walking=len>.16
  if(walking){
   const a=u/len,b=v/len
@@ -2963,13 +3343,17 @@ function update(dt){
  }
  request=''
  ct=Math.max(0,ct-dt)
- const slowed=Math.min(dt,slow)
- glint+=dt;slow-=slowed;dt-=slowed*(1-SLOW_RATE)
- clock+=dt
+ glint+=dt
+ intent.walking=walking;intent.u=u;intent.v=v
+}
+function advanceAction(dt){
+ if(!intent.active)return
+ const {walking,u,v}=intent
  if(stop>1e-9){stop=Math.max(0,stop-dt)}
  else if(combat()){
   actionAge+=dt
-  const old=time,limit=kongo?(clip===8?3.2:kongoEdges.at(-1)):higan?(clip===1?.52:clip===8?higanCast.duration:higanTiming.comboDuration):kasumi&&clip>=8?(clip===9?1.46:shadow.cross?1.58:1.01):pirate?(clip===1?.54:clip===8?2.65:2.94):heavyHero&&clip===9?4.39:heavyHero&&clip===8?2.55:M.clips[clip][2]
+  const old=time,limit=kongo?(clip===8?3.2:kongoEdges.at(-1)):higan?(clip===1?.52:clip===8?higanCast.duration:higanTiming.comboDuration):kasumi&&clip>=8?(clip===9?1.46:shadow.cross?1.58:1.01):pirate?(clip===1?.54:clip===8?2.65:2.94):heavyHero&&clip===9?4.39:heavyHero&&clip===8?2.55:playerMotion().clips[clip][2]
+  actionLimit=limit
   const rate=kongo&&clip===9?kongoTempo.combo:higan?1:pirate?(clip===1?1:Mariner.speed):clip===8&&!ranged&&!heavyHero&&!kongo?2:1
   let next=Math.min(kasumi?kasumiTime(time,dt):time+dt*rate,limit)
   if(clip===9&&stageNo<cuts.length){
@@ -2980,9 +3364,9 @@ function update(dt){
    }
   }
   const custom=kongo||higan||pirate||(kasumi||heavyHero)&&clip>=8
-  const prev=custom?null:frameAt(old).Root.p
+  const prev=custom?null:rootAt(old)
   time=next
-  let travel=custom?0:frameAt(time).Root.p.sub(prev).multiplyScalar(s).z
+  let travel=custom?0:rootAt(time).sub(prev).multiplyScalar(local?s:playerMotion().S).z
   if(kongo){
    travel=kongoTravel(old)
   }else if(higan){
@@ -3061,7 +3445,7 @@ function update(dt){
    riposte=false;switchTo(walking?11:10)
   }
  }else{
-  time=(time+dt*(kongo&&clip===11?kongoTempo.walk:1))%(kongo?(clip===11?1.16:3.2):higan?(clip===11?1.6:3):pirate?(clip===11?.54:4):heavyHero?(clip===11?1/.6:5):clip===10&&ranged?5:M.clips[clip][2])
+  time=(time+dt*(kongo&&clip===11?kongoTempo.walk:1))%(kongo?(clip===11?1.16:3.2):higan?(clip===11?1.6:3):pirate?(clip===11?.54:4):heavyHero?(clip===11?1/.6:5):clip===10&&ranged?5:playerMotion().clips[clip][2])
   if(wolf&&enemy.zones.some(p=>onGlaze(p,x,z))){
    const blend=1-Math.exp(-dt*(walking?1.25:.52))
    slipX+=((walking?u:0)-slipX)*blend;slipZ+=((walking?v:0)-slipZ)*blend
@@ -3069,13 +3453,13 @@ function update(dt){
   }else if(walking){slipX=u;slipZ=v;const speed=runSpeed();move(u*speed*dt,v*speed*dt)}
  }
  if(kongo)updateLance()
- if(!result)ai(dt)
+}
+function finishStep(dt){
  attacks.stepAt=Infinity
+ if(!intent.active)return
  if(waves.length)fly(dt)
  if(storms.length)whirl(dt)
- if(!result&&embers.length)burn()
- for(let [j,pip] of [...$('pips').children].entries())pip.classList.toggle('lit',j<stageNo)
- display()
+ if(!local)turnPlayer(dt)
 }
 // Keep the input basis and camera bearing together on the fixed simulation tick.
 // Camera positions in this game are relative to the player, not the arena.
@@ -3363,7 +3747,7 @@ function entrance(dt){
  camera.fov=46+(fov-46)*back;camera.updateProjectionMatrix();camera.updateMatrixWorld()
  enemy.cine={rise,slam,hold,...shot.pose};enemy.angle=front
  model.visible=back>.38
- if(model.visible){model.rotation.y=front+pi;animate(0)}
+ if(model.visible){model.rotation.y=front+pi;drawLocalPose(clip,time)}
  drawStage(angle,t)
  r.render(scene,camera)
  ctx.clearRect(0,0,W,H)
@@ -3465,14 +3849,18 @@ function beforeStep(){
  return p
 }
 function advanceBattle(dt){
+ // Allow a small delivery cushion, then drain bursts without skipping AI ticks.
+ if(timeline&&seat&&room.them.frames.length>8)dt+=Math.min(dt*.2,STEP*2)
  pending+=dt
  while(pending+1e-9>=STEP&&!result&&!finale){
   pending=Math.max(0,pending-STEP)
   previous=ready&&pending+1e-9<STEP?beforeStep():null
+  if(room&&!networkStep())continue
   update(STEP)
-  cameraSetup(STEP)
-  const diff=heading-facing
-  facing+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-STEP*(clip===1?54:combat()?33:22)))
+  if(room)publishStep()
+  if(room&&!hp)withAllyOrigin(()=>cameraSetup(STEP))
+  else cameraSetup(STEP)
+  turnPlayer(STEP)
  }
 }
 function frame(dt){
@@ -3484,6 +3872,10 @@ function frame(dt){
  if(result)return
  // Only the tail of a frame that crossed the intro boundary belongs to play.
  if(entering)dt=Math.max(0,introTime-intro.end)
+ if(room&&!room.me.ready){
+  room.me.ready=true;room.send()
+  notice('仲間の準備を待っています',60)
+ }
  advanceBattle(dt)
  if(finale){finalFrame();return}
  if(!ready||result)return
@@ -3526,6 +3918,10 @@ function frame(dt){
  }
 }
 function drawBattle(){
+ if(room&&!hp)return withAllyOrigin(renderBattle)
+ renderBattle()
+}
+function renderBattle(){
  if(kongo)drawKongoState()
  if(higan){
   akaActor.justAge=clock-butterflyAt
@@ -3535,9 +3931,18 @@ function drawBattle(){
  }
  if(kasumi)akaActor.battle={shadow,x,z}
  const frozen=arenaSpec.prepare?.(stageView)
- if(!frozen){model.rotation.y=facing;animate(0)}
+ if(!frozen){model.rotation.y=facing;drawLocalPose(clip,time)}
  else ctx.clearRect(0,0,W,H)
  const weapon=drawStage(camYaw,clock,enemy.phase==='pursue'&&enemy.walking)
+ trackClub(weapon)
+ arenaSpec.ground?.()
+ if(room)drawAlly()
+ r.render(scene,camera)
+ arenaSpec.overlay();if(room)allyEffects(sync.s);effects()
+ if(room)drawPartyTags()
+}
+
+function trackClub(weapon){
  if(weapon&&enemy.kind==='sweep'&&(enemy.phase==='recover'&&clock-enemy.cut<.19||enemy.phase==='wind'&&enemy.timer<.14)){
   // A smooth tip at render cadence, with the original five-frame lifetime.
   if(!foeTrail.length||clock>foeTrail.at(-1).at){
@@ -3546,9 +3951,6 @@ function drawBattle(){
   }
   while(foeTrail.length&&clock-foeTrail[0].at>=TRAIL_SECONDS-1e-8)foeTrail.shift()
  }else foeTrail=[]
- arenaSpec.ground?.()
- r.render(scene,camera)
- arenaSpec.overlay();effects()
 }
 function ambient(){
  for(const [a,h,b] of stageView.lights){
@@ -3746,6 +4148,19 @@ function breathe(e){
 function battleFX(){
  breathe(enemy)
  const e=enemy
+ if(!party||hp)justBurst(x,z,glint,gold)
+ for(let i=1;i<foeTrail.length;i++){
+  const [a,b]=foeTrail[i-1],[c,d]=foeTrail[i]
+  path(ctx,[a,b,d,c],'#ff3a2544');path(ctx,[a,c],'#ffcf77',3)
+ }
+ if(bonusEnd>clock&&!wound){
+  let g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.56)
+  g.addColorStop(.38,'transparent');g.addColorStop(1,'#40eeff6f')
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
+ }
+}
+
+function justBurst(x,z,glint,gold){
  if(glint<SPARK_TIME){
   const [u,v,k]=screen(x,z,.9),t=glint/SPARK_TIME
   const color=gold?'#ffba38':'#39dfff',pale=gold?'#fff2ac':'#cdffff'
@@ -3785,15 +4200,6 @@ function battleFX(){
   path(ctx,[point(-.32,3.5),[u,v-6],point(pi-.32,3.5),[u,v+6]],pale)
   ctx.restore()
  }
- for(let i=1;i<foeTrail.length;i++){
-  const [a,b]=foeTrail[i-1],[c,d]=foeTrail[i]
-  path(ctx,[a,b,d,c],'#ff3a2544');path(ctx,[a,c],'#ffcf77',3)
- }
- if(bonusEnd>clock&&!wound){
-  let g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.56)
-  g.addColorStop(.38,'transparent');g.addColorStop(1,'#40eeff6f')
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
- }
 }
 function criticalBurst(u,v,k,a,value,side){
  const pop=1+.32*Math.sin(Math.min(1,a*4)*pi)
@@ -3830,9 +4236,10 @@ function waterOrb(u,v,r,a){
  }
  ctx.restore()
 }
-function gunFX(){
- if(!akaActor?.muzzle)return
- const p=akaActor.muzzle,[u,v,k]=screen(x+p.x,z+p.z,p.y)
+function gunFX(p=akaActor?.muzzle,action=clip,age=time,ox=x,oz=z){
+ if(!p)return
+ const clip=action,time=age
+ const [u,v,k]=screen(ox+p.x,oz+p.z,p.y)
  ctx.save();ctx.globalCompositeOperation='lighter'
  if(clip===8&&time>.42&&time<1.56){
   const f=(time-.42)/1.14
@@ -3842,7 +4249,7 @@ function gunFX(){
    ctx.fillStyle='#75eeff';ctx.fillRect(u+Math.cos(a)*d,v+Math.sin(a)*d,3,3)
   }
  }
- if(clip===9)for(let t of cuts.slice(2)){
+ if(clip===9)for(let t of (pirate?cuts.slice(2):[1.76,2.14])){
   const a=(time-t)/.13
   if(a<0||a>=1)continue
   ctx.globalAlpha=1-a
@@ -3878,10 +4285,14 @@ function drawWound(){
  const args=['−'+wound.value,cx,Math.max(46,cy-size*(1.1+.88*Math.sqrt(u)))]
  ctx.strokeText(...args);ctx.fillText(...args);ctx.restore()
 }
+function addImpact(p,hit,raw,value,side=party?1:hits%2?1:-1){
+ particles.push({p,t:clock,critical:hit.critical,raw,value,x,z,side})
+ if(party&&particles.length>32)particles.shift()
+}
 function effects(){
- if(pirate)gunFX()
+ if(pirate&&!party)gunFX()
  battleFX()
- drawWound()
+ if(!party||hp||targets.every(p=>!p.hp))drawWound()
  if(waves.length)drawWaves()
  if(storms.length)drawStorms()
  particles=particles.filter(q=>clock-q.t<.64)
@@ -3899,9 +4310,234 @@ function effects(){
   }else if(ranged&&(raw===22||raw===72)){
    ctx.fillStyle=raw===72?'#ffeb85':'#eaffea';ctx.shadowColor='#003820'
    ctx.fillText(value,clamp(u+side*(30+a*24),28,W-28),v-k*.48-a*83)
-  }else ctx.fillText(value,u+25,v-k*.48-a*42);ctx.restore()
+  }else ctx.fillText(value,u+(party&&side===-1?-48:25),v-k*.48-a*42);ctx.restore()
  }
 
 }
-return {frame}
+// Share only presentation data. The receiving seat never integrates a second hitbox.
+function partyVisuals(){
+ const fx={
+  audio:cues.filter(c=>clock-c[4]<.25).map(c=>c.slice(0,4)),
+  shots:waves.slice(-4).map(w=>[w.x,w.z,w.u,w.v,w.d,w.shot?w.water?4:3:w.i]),
+  wind:storms.map(w=>[w.x,w.z,w.age,w.hit,w.d])
+ }
+ if(kongo){
+  const state={}
+  drawKongoState(state)
+  const l=state.lance
+  fx.shield=[state.guard?.id||'',state.guard?.t||0,Math.min(10,state.guardAge),
+   Math.min(10,state.guardFlashAge),Math.min(10,state.counterAge),state.counterRadius]
+  if(l)fx.lance=[l.t,l.dx,l.dz,l.yaw,l.range]
+ }
+ if(kasumi){
+  const k=shadow.shot||shadow.impact
+  fx.shadow=[+!!shadow.cross,+!!shadow.back,+!!shadow.landed,+!!shadow.shot,
+   k?.x??0,k?.z??0,k?.dx??0,k?.dz??0,shadow.origin?.x??x,shadow.origin?.z??z]
+ }
+ return fx
+}
+const allies=party?.map((_,i)=>({i,heard:0,damage:0})).filter(a=>a.i!==seat)
+function allyEffects(s){for(const a of allies)drawAllyEffects(s,a)}
+function drawAllyEffects(s,a){
+ const other=a.i,fx=s.fx[other]
+ if(!fx)return
+ for(const [id,name,gain,rate] of fx.audio)if(id>a.heard){
+  a.heard=id
+  playCue(name,gain*.48,rate)
+ }
+ if(s.damage[other]>a.damage){
+  const value=s.damage[other]-a.damage
+  addImpact(enemy,{},value,value,-1)
+  a.damage=s.damage[other]
+ }
+ const [,,,depth]=screen(s.px[other],s.pz[other],1)
+ if(depth>1)justBurst(s.px[other],s.pz[other],(s.tick-s.just[other])/60,s.perfect[other])
+ if(fx.shots.length)drawWaves(fx.shots.map(([x,z,u,v,d,i])=>({x,z,u,v,d,i,shot:i>2,water:i===4})))
+ if(fx.wind.length)drawStorms(fx.wind.map(([x,z,age,hit,d])=>({x,z,age,hit,d})))
+}
+// The connection survives in the lobby. Only simulation snapshots cross it.
+let sync,inputs
+async function mountAlly(){
+ const {me,host}=room
+ inputs=room.members
+ me.maximum=loadout.hp
+ sync=partySync(host,maxHP,inputs.map(p=>p.maximum??1),bossId,seat)
+ sync.attach(this)
+ for(const a of allies){
+  a.root=new T.Group()
+  a.pose=await coopAvatar(T,r,party[a.i],a.root)
+  a.root.visible=false;scene.add(a.root)
+  a.x=targets[a.i].x;a.z=targets[a.i].z
+ }
+ if(host)me.fight=sync.s
+ else me.report=sync.report()
+ $('restart').style.display='none'
+ $('retry').textContent='同じメンバーで連戦'
+ $('retry').onclick=()=>{
+  if(!$('claim').hidden&&!$('claim').disabled){
+   $('claim').onclick()
+   if(!$('claim').disabled)return
+  }
+  room.again()
+ }
+ for(const a of document.querySelectorAll('a[href="./"]'))a.target='_top'
+ $('partner').hidden=false
+ $('partner').textContent='協力討伐　'+party.length+'人'
+ $('partner').style.maxWidth='100%'
+}
+function networkStep(){
+ const {me,them,host}=room,state=sync.s
+ if(state.phase==='wait')for(const {i} of allies)if(inputs[i].ready)state.life[i]=inputs[i].maximum
+ if(timeline&&seat&&them.fight&&!them.fight.done&&!['wait','start'].includes(them.fight.phase)){
+  if(them.frames.length<(ready?1:4))return false
+ }
+ const running=sync.before(inputs)
+ if(!running){
+  if(state.done&&!host){
+   display()
+   showOutcome(state.won?'勝利':'敗北')
+  }else{
+   $('notice').style.opacity='1'
+   $('notice').textContent=state.phase==='start'?'討伐開始まで　'+Math.ceil(state.left/60):'仲間の準備を待っています'
+   $('tell').textContent=''
+  }
+  return false
+ }
+ if(timeline){
+  if(seat)currentFrame=them.frames.shift()
+  else if(mirror)for(const {i} of allies)glassOps.push(...inputs[i].events.splice(0,16))
+ }
+ if(!ready)notice('',0)
+ return true
+}
+function publishStep(){
+ const {me,them,host}=room,state=sync.s
+ const turn=state.plan?.turn,life=state.life[seat],damage=state.damage[seat]
+ sync.after()
+ if(!host)me.report=sync.report()
+ if(state.done||turn!==state.plan?.turn||life!==hp||damage!==fight.damage)room.send()
+ if(state.done){showOutcome(result);return}
+ $('partner').textContent=me.lag?'通信待ち…':allies.map(({i})=>'P'+(i+1)+' '+Levels.names[party[i]]+' '+(state.life[i]?state.life[i]+' / '+inputs[i].maximum:'戦闘不能')).join('　')+(!hp?'　観戦中':'')
+ if(!hp){
+  model.visible=false
+  $('act').style.display=$('stick').style.display='none'
+ }
+}
+function withAllyOrigin(draw){
+ const ox=x,oz=z,peer=targets.find(t=>t.hp)||targets[0]
+ try{x=peer.x;z=peer.z;draw()}finally{x=ox;z=oz}
+}
+function drawAlly(){for(const a of allies)drawPeer(a)}
+function drawPeer(a){
+ const s=sync.s,n=a.i,c=s.clip[n],u=s.progress[n],allyRoot=a.root,poseAlly=a.pose
+ allyRoot.visible=!!s.life[n]
+ if(!allyRoot.visible)return
+ const gap=Math.hypot(s.px[n]-a.x,s.pz[n]-a.z)
+ const k=!hp||gap>2?1:1-Math.exp(-32*Math.max(0,clock-(allyRoot.userData.last??0)))
+ allyRoot.userData.last=clock
+ a.x+=(s.px[n]-a.x)*k;a.z+=(s.pz[n]-a.z)*k
+ allyRoot.position.set(a.x-x,0,a.z-z);allyRoot.rotation.y=s.yaw[n]
+ poseAlly(s.time[n],c===11,c===9?u:-1,c===8?u:-1,c===1?u:s.guard[n]?.5:-1,
+  c===8?s.spent[n]:s.souls[n],s.just[n]<0?-1:(s.tick-s.just[n])/60,s.fx[n],clock,a.x,a.z,gunFX)
+}
+// Anchor to the interpolated ally position after the camera and combat effects.
+function drawPartyTags(){
+ if(!sync||sync.s.done)return
+ const placed=[]
+ ctx.save()
+ ctx.textAlign='center';ctx.textBaseline='bottom'
+ ctx.font='bold 13px system-ui';ctx.lineWidth=3;ctx.lineJoin='round'
+ for(const {i,x,z,root} of allies){
+  if(!root?.visible||!sync.s.life[i])continue
+  const [u,v,,depth]=screen(x,z,party[i]==='higan'?2.65:2.25)
+  if(depth<.4||u<0||u>W||v<0||v>H)continue
+  const left=clamp(Math.round(u),56,W-56)
+  let y=Math.max(24,Math.round(v))
+  while(placed.some(([a,b])=>Math.abs(a-left)<112&&Math.abs(b-y)<26))y-=26
+  if(y<22)continue
+  placed.push([left,y])
+  const name=inputs[i].name||'隊士',ratio=clamp(sync.s.life[i]/Math.max(1,inputs[i].maximum),0,1)
+  ctx.strokeStyle='#05111f';ctx.fillStyle='#edffff'
+  ctx.strokeText(name,left,y-6,108);ctx.fillText(name,left,y-6,108)
+  ctx.fillStyle='#071323';ctx.fillRect(left-39,y-5,78,7)
+  ctx.fillStyle='#394856';ctx.fillRect(left-38,y-4,76,5)
+  ctx.fillStyle=ratio<=.25?'#ff856c':'#62efbf'
+  ctx.fillRect(left-38,y-4,Math.ceil(76*ratio),5)
+ }
+ ctx.restore()
+}
+function partyOutcome(text){
+ room.me.complete=true
+ for(const a of allies)a.root.visible=false
+ const s=sync.s
+ $('fightReport').textContent='協力討伐　'+(Math.max(0,s.tick-150)/60).toFixed(2)+' 秒　'+modeName+'　与ダメージ　'+s.damage.map((v,i)=>(i===seat?'自分':'P'+(i+1))+' '+v).join(' ／ ')
+ if(text==='勝利')coopReward(s,seat,room.local,loadout.hp,bossIndex,mode)
+}
+// Per-player closure. The action routines above operate on this instance's
+// private fields. Only this interface crosses the player / match boundary.
+function turnPlayer(dt){
+ const diff=heading-facing
+ facing+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*(clip===1?54:combat()?33:22)))
+}
+const member={
+ hero,local,loadout,press,clear,reset:resetPlayer,
+ get yaw(){return camYaw},get x(){return x},get z(){return z},get facing(){return facing},
+ get progress(){return combat()?Math.min(1,time/actionLimit):0},
+ get perfect(){return gold},get parrying(){return riposte},
+ get hp(){return hp},get ct(){return ct},get fight(){return fight},
+ get clip(){return clip},get time(){return time},get slow(){return slow},
+ get layers(){return higanLayers},get guarding(){return guardState.held},
+ get stage(){return stageNo},get trait(){return traitBonus},
+ get waves(){return waves},get storms(){return storms},
+ setMove(u,v,yaw=camYaw){
+  if(!Number.isFinite(u)||!Number.isFinite(v)||!Number.isFinite(yaw))return
+  const scale=Math.max(1,Math.hypot(u,v))
+  dx=u/scale;dz=v/scale;camYaw=yaw
+ },
+ incoming:{
+  state:personal,cancel:()=>attacks.cancel(),resolveImpact,breathContact,rushContact,settleLanding,burn,
+  railContact,iceContact,iceEnvironment,iceTrap,iceCharge,iceBreath,
+  settle:()=>move(0,0),snakeContact,pushStone,tailStrike,routeStrike,snakeTransition,snakeHazards,
+  beamContact,glassImpact,glassPulse,glassReset,
+ },
+ contact:options=>attacks.resolve(options),
+ beginStep,advanceAction,finishStep
+}
+players.push(member)
+ if(primary&&party){
+  return {players,enemy,targets,update,frame,
+   sharedHit(amount){
+    const floor=mirror&&!mirrorState.inverted?Math.floor(maxHP/2):medusa&&sn.queen&&!sn.angry?Math.ceil(queenHP/2):0
+    const credit=Math.min(amount,Math.max(0,enemy.hp-floor))
+    enemy.hp-=credit
+    return credit
+   },mountAlly,partyVisuals,allyEffects,gunFX,start(){enemy.phase='pursue';enemy.timer=.72},
+   settle(){
+    if(!enemy.hp&&(!medusa||sn.queen&&!sn.transition))finish('勝利')
+    else if(targets.every(p=>!p.hp))finish('敗北')
+   },
+   replay(plan,remaining){
+    if(!seat||plan.turn<=enemy.turn)return
+    cancelDodges()
+    personal(enemy).resolved=false
+    Object.assign(enemy,{turn:plan.turn,phase:'wind',kind:plan.kind,angle:plan.angle,
+     x:plan.sx,z:plan.sz,sx:plan.sx,sz:plan.sz,tx:plan.tx,tz:plan.tz,y:0,
+     sn:plan.sn,cs:plan.cs,length:plan.length,progress:0,
+     timer:remaining+STEP,span:plan.span,recovery:plan.recovery})
+   },get result(){return result}}
+ }
+ if(local){
+  return {frame,players}
+ }
+ }
+ // Network play mounts the same local player and frame as solo.
+ if(party){
+  admitted=true
+  const simulation=createPlayer({hero:party[seat],primary:true,local:!!room,stats:encounter?.players[seat]})
+  targets[seat]=players[0]
+  return simulation
+ }
+ const controller=createPlayer({hero:selectedHero(),local:true})
+ for(const member of companions)createPlayer({...member,local:false})
+ return controller
 }

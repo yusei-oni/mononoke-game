@@ -146,21 +146,22 @@ function KasumiMotion(T,m,scene){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(3*6*14),3))
  const o=new T.Mesh(geo,new T.MeshBasicMaterial({color:s<0?0xff669c:0xffc3d6,transparent:true,opacity:.68,depthWrite:false,side:T.DoubleSide}))
- o.frustumCulled=false;o.visible=false;scene.add(o);return o
+ o.name='KasumiSlash'+s;o.frustumCulled=false;o.visible=false;scene.add(o);return o
  })
- function trail(i,start,tip,amount,vertical){
+ function trail(i,start,tip,amount,vertical,normal){
  const arc=arcs[i];arc.visible=amount>0
  if(!arc.visible)return
+ arc.material.color.setHex(normal?(i?0xff60b7:0xee238b):(sides[i]<0?0xff669c:0xffc3d6))
  const pos=arc.geometry.attributes.position,s=sides[i],end=tip.clone().sub(start)
  const point=(k,inner)=>{
  const u=k/14
- return end.clone().applyAxisAngle(v(vertical*.52,1,0).normalize(),s*u*1.28).multiplyScalar(1-u*.22-inner*.16*(1-u)).add(start)
+ return end.clone().applyAxisAngle(v(vertical*.52,1,0).normalize(),s*u*(normal?1.57:1.28)).multiplyScalar(1-u*.22-inner*(normal?.21:.16)*(1-u)).add(start)
  }
  for(let j=0;j<14;j++){
  const a=point(j,0),b=point(j,1),c=point(j+1,0),d=point(j+1,1)
  ;[a,b,c,b,d,c].forEach((x,k)=>pos.setXYZ(j*6+k,x.x,x.y,x.z))
  }
- pos.needsUpdate=true;arc.material.opacity=.7*amount
+ pos.needsUpdate=true;arc.material.opacity=(normal?.92:.7)*amount
  }
  // Effects live outside the hidden character. Convert fixed arena points back
  // into the rotating model frame on every sample, including after landing.
@@ -396,10 +397,10 @@ function KasumiMotion(T,m,scene){
  }
  }
  for(let i=0;i<2;i++){
- const j=hits.findIndex((h,j)=>j%2===i&&time>h-.065&&time<h+.13)
- const amount=combo&&j>=0?pulse(hits[j]-.065,hits[j]+.02,hits[j]+.13):0
+ const j=hits.findIndex((h,j)=>j%2===i&&time>h-.065&&time<h+.205)
+ const amount=combo&&j>=0?pulse(hits[j]-.065,hits[j]+.02,hits[j]+.205):0
  const g=m.tools[i?2:0],edge=v(0,i?-140:-71,0).applyQuaternion(g.quaternion).add(g.position)
- trail(i,shoulders[i].clone().applyMatrix4(B[1]),edge,skill&&!i&&time<launch?pulse(.21,.3,.34):amount,j===2||j===3?-1:1)
+ trail(i,shoulders[i].clone().applyMatrix4(B[1]),edge,skill&&!i&&time<launch?pulse(.21,.3,.34):amount,j===2||j===3?-1:1,combo)
  }
  skin(B,run)
  for(let j=0;j<4;j++){

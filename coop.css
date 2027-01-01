@@ -1,0 +1,36 @@
+.hunts #coop-open,#coop-bar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid #638094;background:#19354a;color:#edf7fb;font:600 13px system-ui;border-radius:7px;padding:8px 12px;white-space:nowrap;touch-action:manipulation}
+.hunts #coop-open{order:2;min-height:40px;color:#ffe0a4;border-color:#bc9559;background:linear-gradient(130deg,#3b342c,#1a2836);letter-spacing:.08em}
+#coop-open svg{width:21px;height:21px}
+#coop-dialog,#coop-namePanel{--inset:18px;width:min(92vw,410px)}
+#coop-dialog p,#coop-namePanel p{color:#bbd2de;line-height:1.65;font-size:13px}
+#coop-dialog input,#coop-name,#coop-dialog textarea{width:100%;min-width:0;border-radius:7px;padding:12px;border:1px solid #688194;background:#071724;color:#fff;font:16px system-ui;margin:9px 0}
+#coop-number{letter-spacing:.06em}
+#coop-roomForm{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;align-items:center;margin-top:8px}
+#coop-dialog button.dialogButton,#coop-nameForm button{width:100%;min-height:44px}
+#coop-dialog #coop-error,#coop-nameHelp.invalid{color:#ffb9a6}
+#coop-bar[hidden],#coop-arena[hidden],#coop-bar [hidden],#coop-dialog [hidden],.coopBattle main{display:none!important}
+body.coopWaiting main{padding-bottom:calc(var(--coopSpace,225px) + 28px)}
+#coop-bar{position:fixed;z-index:40;left:0;right:0;bottom:0;padding:10px max(4vw,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));background:linear-gradient(115deg,#102b3bfa,#091727fc);border-top:1px solid #b39662;box-shadow:0 -8px 24px #0006;max-height:60svh;overflow:auto}
+.coopInner{max-width:1080px;margin:auto;display:grid;grid-template-columns:auto 1fr auto;gap:8px 18px;align-items:center}
+.coopTop,.coopTarget,.coopButtons,.coopSeat{display:flex;align-items:center;gap:8px}
+.coopTop,#coop-status{grid-column:1/-1}
+.coopTop strong{color:#ffe0a8;letter-spacing:.05em}#coop-code{margin-right:auto;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+#coop-bar .coopTop button,#coop-bar #coop-choose{font-size:12px;padding:6px 10px}
+.coopTarget img{width:56px;height:46px;border-radius:6px;object-fit:cover;object-position:right}
+.coopTarget b{font-family:serif;font-size:16px}.coopTarget small{display:block;font:600 11px system-ui;color:#efcd91}
+#coop-crew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.coopSeat{padding:6px 8px;background:#ffffff09;border:1px solid #7ba0b32e;border-radius:6px;min-width:0;gap:5px;font-size:12px}
+.coopSeat b,.coopSeat small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.coopSeat div{min-width:0;flex:1}.coopSeat small{font-size:10px;color:#b3c6d0}
+.coopSeat span{color:#a6b9c9;font-size:11px;font-weight:bold}.coopSeat.ok{border-color:#5acead70;background:#1d675536}.coopSeat.ok span{color:#85f2cc}
+#coop-status{font-size:12px;color:#bfd3df}
+#coop-bar #coop-ready,#coop-bar #coop-start{min-height:43px}
+#coop-bar #coop-ready{background:#11605e;border-color:#82d6c3}
+#coop-bar #coop-ready[aria-pressed=true]{background:#19354a}
+#coop-bar #coop-start{color:#231a11;background:#edca87;border-color:#ffe1ab}
+#coop-bar button:disabled{opacity:.42;cursor:default}
+#coop-arena{position:fixed;inset:0;z-index:1000;width:100%;height:100%;border:none;background:#091423}
+body.coopBattle{overflow:hidden}
+@media(max-width:840px){.coopInner{grid-template-columns:1fr auto;gap:6px}.coopTarget img{width:39px;height:36px}#coop-crew{grid-column:1/-1}.coopButtons{grid-column:2;grid-row:2}.coopSeat{padding:4px 7px}.coopTop{font-size:12px}#coop-bar button{padding:6px 9px;font-size:12px}.coopTarget{gap:5px}.coopTarget b{font-size:14px}.coopButtons{gap:4px}}
+@media(max-width:410px){.hunts h2{font-size:15px;letter-spacing:.015em}.hunts #coop-open{font-size:12px;padding:6px 9px}.hunts #coop-open svg{width:16px}.coopTarget{flex-wrap:wrap}.coopTarget img{width:34px;height:32px}#coop-bar{padding-inline:8px}.coopTop{gap:4px}#coop-bar .coopTop button{padding:5px 6px}}
+@media(max-height:500px) and (min-width:650px){#coop-bar{padding-block:4px}.coopInner{grid-template-columns:auto 1fr auto;gap:3px 10px}#coop-crew{grid-column:2}.coopButtons{grid-column:3}.coopSeat{padding:2px 4px}#coop-status{font-size:11px}}

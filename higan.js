@@ -843,9 +843,12 @@ function higanModels(T){
    return value
   }
   const fx=group(root,'MotionFX')
-  const ribbons=[ruby,0xffdc9a,0xff8095].map((c,i)=>{
+  const ribbons=[0xf30939,0xffedd1,0xff4164,0xff1742].map((c,i)=>{
    const o=grid(fx,c,24,1,()=>[0,0,0])
    o.material=new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:T.DoubleSide})
+   o.name='ScytheSlash'+i
+   o.renderOrder=[2,4,3,1][i]
+   if(i===3)o.material.blending=T.AdditiveBlending
    o.frustumCulled=false
    return o
   })
@@ -868,29 +871,75 @@ function higanModels(T){
     o.position.z=560-1490*u
     o.scale.setScalar(sin(PI*u))
    })
-   const span=skills[id]?.24:.13
+   const cast=skills[id],span=cast?.27:.18
    const active=cuts[id]?.find(([a,b])=>time>a&&time<b+span)
    for(const o of ribbons)o.visible=!!active
+   flutterCut(cast,time)
    if(!active)return
    const [a,b]=active,fade=1-smooth((time-b)/span)
+   const first=Math.max(a,time-span),last=Math.min(time,b)
    for(let j=0;j<=24;j++){
-    const u=j/24,t=Math.max(a,Math.min(time,b)-span*(1-u)*fade)
-    const [yaw,elev,roll,reach,lift,size,lean]=sample(moves[id],t)
-    const {axis,hook,center}=shaftFrame(elev,roll,reach,1)
-    const {offset}=pivot(id,t,yaw)
-    const turn=new T.Euler(lean,yaw,0,'YXZ')
+    const u=j/24,t=first+(last-first)*u
+    sampleBlade(id,t)
     ribbons.forEach((o,i)=>{
      const p=o.geometry.attributes.position
+     const taper=Math.sqrt(u)*fade*smooth((time-a)/.065)
+     const [angle,width,,depth]=bands[i]
      for(let side=0;side<2;side++){
-      const angle=[.51,.48,1.13][i]+side*(i===0?.37:.044)*u*fade
-      const v=center.clone().sub(new V(0,770,0)).addScaledVector(axis,size*(1110-attackGrip+476*cos(angle)))
-       .addScaledVector(hook,size*537*sin(angle)).applyEuler(turn).add(offset)
-      p.setXYZ(j+side*25,v.x,v.y+770+lift,v.z)
+      const v=onBlade(angle+side*width*taper)
+      // The hook travels nearly tangent to its curve. Draw the inner wash
+      // toward the hilt so the slash retains width at grazing angles.
+      v.addScaledVector(edgeAxis,-side*depth*taper)
+      v.y+=side*depth*.35*taper
+      p.setXYZ(j+side*25,v.x,v.y,v.z)
      }
-     o.material.opacity=(i===0?.33:.85)*fade
-     p.needsUpdate=true
     })
    }
+   ribbons.forEach((o,i)=>{
+    o.material.opacity=bands[i][2]*fade
+    o.geometry.attributes.position.needsUpdate=true
+   })
+  }
+  // Reconstruct the blade in MotionFX space, including the planted foot pivot.
+  const bands=[[.28,.81,.63,96],[.28,.064,1,14],[1.19,.095,.91,23],[.12,1.24,.29,136]]
+  const edgeBase=new V(),edgeAxis=new V(),edgeHook=new V(),edgePoint=new V()
+  function sampleBlade(id,t){
+   const [yaw,elev,roll,reach,lift,size,lean]=sample(moves[id],t)
+   const {axis,hook,center}=shaftFrame(elev,roll,reach,1)
+   const turn=new T.Euler(lean,yaw,0,'YXZ')
+   edgeAxis.copy(axis).applyEuler(turn).multiplyScalar(size)
+   edgeHook.copy(hook).applyEuler(turn).multiplyScalar(size)
+   edgeBase.copy(center);edgeBase.y-=770
+   edgeBase.applyEuler(turn).add(pivot(id,t,yaw).offset)
+   edgeBase.y+=770+lift
+  }
+  function onBlade(angle){
+   return edgePoint.copy(edgeBase).addScaledVector(edgeAxis,1110-attackGrip+476*cos(angle))
+    .addScaledVector(edgeHook,537*sin(angle))
+  }
+  // One reusable flock. Birth positions depend on clip time, never frame count.
+  const wake=group(fx,'ScytheButterflies')
+  const wingRim=[[0,5],[27,44],[59,62],[62,40],[52,21],[32,3],[46,-7],
+   [37,-28],[22,-33],[15,-53],[10,-25],[0,-7]]
+  const wingColors=[0xff1934,0xff5362,0x9e0626,0xffc285].map(c=>new T.Color(c))
+  function flutterCut(cast,time){
+   wake.visible=!!cast&&time>cast.release&&time<cast.impactEnd+.72
+   if(!wake.visible)return
+   const count=8+cast.n*3
+   wake.children.forEach((bug,i)=>{
+    const t=cast.release+(.055+.87*(i*.618034%1))*(cast.impactEnd-cast.release)
+    const age=time-t,u=age/(.53+.18*sin(i*7)**2)
+    bug.visible=i<count&&u>0&&u<1
+    if(!bug.visible)return
+    sampleBlade(cast.id,t)
+    bug.position.copy(onBlade(.42+.69*(i*.381966%1)))
+    bug.position.x+=u*(210*cos(17*i)+95*sin(age*13+i))
+    bug.position.z+=u*(221*sin(13*i)+85*cos(age*14+i))
+    bug.position.y+=u*(345+425*sin(i*5)**2)+85*sin(12*age+i)*Math.sqrt(u)
+    bug.scale.setScalar((1.32+.53*sin(i*3.8)**2)*smooth(u/.12)*(1-smooth((u-.56)/.44)))
+    bug.rotation.set(.33*cos(age*9+i),.48*sin(7*i+age*5),.66*cos(i*9+age*6))
+    bug.children.forEach((wing,j)=>wing.rotation.y=(j?1:-1)*(.37+.47*sin(34*age+4*i)))
+   })
   }
   const swarm=group(root,'JustButterflies')
   for(let i=0;i<11;i++){
@@ -898,8 +947,7 @@ function higanModels(T){
    for(const s of [-1,1]){
     const wing=group(bug,'Wing')
     // Two lobes with a swept forewing, a trailing point and a gold eye.
-    const rim=[[0,5],[27,44],[59,62],[62,40],[52,21],[32,3],[46,-7],
-     [37,-28],[22,-33],[15,-53],[10,-25],[0,-7]]
+    const rim=wingRim
     for(const [lo,hi,c] of [[0,.73,ruby],[.73,.88,red],[.88,1,ink]]){
      grid(wing,c,1,rim.length-1,(u,t)=>{
       const [x,y]=rim[Math.round(t*(rim.length-1))],f=lo+u*(hi-lo)
@@ -909,6 +957,24 @@ function higanModels(T){
     grid(wing,0xffda86,1,4,(u,t)=>[s*(31+10*cos(PI*t)),25+10*(2*u-1)*sin(PI*t),5])
    }
   }
+  // Combine both lobes and markings per wing for one draw call per side.
+  const wingMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const prototype=group(null,'RedButterfly')
+  for(const source of swarm.children[0].children){
+   const positions=[],colors=[],indices=[]
+   source.children.forEach((part,i)=>{
+    const g=part.geometry,start=positions.length/3
+    positions.push(...g.attributes.position.array)
+    for(const k of g.index.array)indices.push(k+start)
+    for(let j=0;j<g.attributes.position.count;j++)colors.push(...wingColors[i].toArray())
+   })
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   geo.setIndex(indices);geo.computeVertexNormals()
+   prototype.add(new T.Mesh(geo,wingMaterial))
+  }
+  for(let i=0;i<17;i++)wake.add(prototype.clone())
   // Keep the stored gold-edged souls distinct from the brief red dodge swarm.
   const souls=group(fx,'SoulButterflies')
   const colors=[0xff5462,0xffbd46,0xffedaa,0xfff9d4].map(color=>

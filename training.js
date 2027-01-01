@@ -51,7 +51,12 @@
   $('stoneRate').textContent='金の小石　入手率 '+Math.round(Forge.stoneRate*100)+'%'
   $('dropRates').textContent=Forge.chance[mode].map((n,j)=>'R'+(j+1)+'素材 '+(n?n+'%':'対象外')).join('　')
   $('modeInfo').textContent=Forge.seals[target]+'　'+Forge.held(p.seals[target],'枚')+'　／　'+['勝利時に20%で獲得','勝利時に1枚獲得',noSeal?'HARDで入手できます':'出撃後に1枚使用して挑戦'][mode]
-  if(!hint&&!noSeal)confirmHunt.href='battle.html?'+new URLSearchParams({boss:bosses[target],hero,mode:['normal','hard','very-hard'][mode]})
+  if(window.coopLobby&&!hint&&!noSeal){
+   confirmHunt.querySelector('.launch').textContent=window.coopLobby.host?'討伐先に設定':'作成者が選択します'
+   confirmHunt.setAttribute('aria-disabled',String(!window.coopLobby.host))
+   confirmHunt.href='#coop-bar'
+   window.coopLobby.selection={boss:bosses[target],mode}
+  }else if(!hint&&!noSeal)confirmHunt.href='battle.html?'+new URLSearchParams({boss:bosses[target],hero,mode:['normal','hard','very-hard'][mode]})
  }
  function openHunt(i,recommended){
   const p=Forge.read(),card=cardList[i]

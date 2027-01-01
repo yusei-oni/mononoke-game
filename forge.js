@@ -280,20 +280,50 @@ const Forge=(()=>{
   }catch{document.getElementById('loot').textContent='戦績を保存できませんでした。'}
   report(b,m,fight,false,updates)
  }
- function award(b,coins,mode,h,fight){
+ function rollLoot(b,hp,maxHP,mode){
+  const base=rewardBase(b,mode)
+  // Round the HARD bonus first to keep the entire VERY HARD payout exactly 4x.
+  const factor=mode===2?veryHardFactor:1
+  const bonus=factor*Math.round((base/factor)*Math.min(maxHP,Math.max(0,hp))/(2*maxHP))
+  const coins=base+bonus
   const drops=group(b).map(i=>Math.random()*100<chance[mode][i%3]?1:0)
   const rare=Math.random()<stoneRate,seal=Math.random()<sealRate[mode]
-  try{
-   const p=read()
-   const updates=recordFight(p,b,mode,h,fight,true)
-   p.wins[b][mode]++
+  return {b,mode,base,bonus,coins,drops,rare,seal}
+ }
+ function addLoot(p,{b,coins,drops,rare,seal}){
    p.coins+=coins
    if(rare)p.pebbles++
    if(seal)p.seals[b]++
    drops.forEach((n,j)=>p.bag[b*3+j]+=n)
+ }
+ function drawLoot({b,mode,base,bonus,coins,drops,rare,seal},p,coop=false){
+  const box=document.getElementById('loot')
+  if(!p){box.innerHTML='<p>端末に保存できませんでした。ブラウザの保存設定をご確認ください。</p>';return}
+  const won=group(b).filter((id,j)=>drops[j])
+  const cards=won.map(i=>'<div class="lootTile won rank'+(i%3+1)+'">'+icon(i)+'<span class="lootGrade">R'+(i%3+1)+'</span><strong>'+items[i]+'</strong><em>＋1</em><small>所持 '+p.bag[i]+'</small></div>')
+  if(rare)cards.push('<div class="lootTile won"><img src="pebble.webp" alt=""><strong>金の小石</strong><em>＋1</em><small>所持 '+p.pebbles.toLocaleString('ja-JP')+'</small></div>')
+  if(seal)cards.push('<div class="lootTile won">'+paper(b)+'<strong>'+seals[b]+'</strong><em>＋1</em><small>所持 '+p.seals[b]+'</small></div>')
+  box.innerHTML='<div class="payout"><div class="prize"><img src="mon.webp" alt=""><div>討伐報酬<strong>+'+amount(coins)+'</strong></div><div>所持金<strong>'+amount(p.coins)+'</strong></div></div>'+
+    '<div class="breakdown">基礎 '+amount(base)+'　＋　残HPボーナス '+amount(bonus)+'</div></div>'+
+    '<div class="dropsHead">'+bosses[b]+(coop?'　協力討伐':'　討伐 '+quantity(p.wins[b][mode],'回'))+'　／　'+(cards.length?'ドロップ '+cards.length+'点':'ドロップなし')+'</div>'+
+    (cards.length?'<div class="wonItems">'+cards.join('')+'</div>':'')
+ }
+ function claimLoot(loot){
+  const p=read()
+  addLoot(p,loot)
+  save(p)
+  return p
+ }
+ function award(loot,h,fight){
+  const {b,mode}=loot
+  try{
+   const p=read()
+   const updates=recordFight(p,b,mode,h,fight,true)
+   p.wins[b][mode]++
+   addLoot(p,loot)
    save(p)
-   return {drops,p,rare,seal,updates}
-  }catch{return {drops,p:null}}
+   return {p,updates}
+  }catch{return {p:null}}
  }
  function result(b,h,hp,maxHP,mode=0,fight){
   const share=document.getElementById('shareVictory')
@@ -307,23 +337,10 @@ const Forge=(()=>{
    share.href='https://x.com/intent/tweet?text='+encodeURIComponent(lines.join('\n'))
    share.hidden=false
   }
-  const base=rewardBase(b,mode)
-  // Round the HARD bonus first to keep the entire VERY HARD payout exactly 4x.
-  const factor=mode===2?veryHardFactor:1
-  const bonus=factor*Math.round((base/factor)*Math.min(maxHP,Math.max(0,hp))/(2*maxHP))
-  const coins=base+bonus
-  const {drops,p,rare,seal,updates}=award(b,coins,mode,h,fight)
+  const loot=rollLoot(b,hp,maxHP,mode)
+  const {p,updates}=award(loot,h,fight)
   report(b,mode,fight,true,updates)
-  const box=document.getElementById('loot')
-  if(!p){box.innerHTML='<p>端末に保存できませんでした。ブラウザの保存設定をご確認ください。</p>';return}
-  const won=group(b).filter((id,j)=>drops[j])
-  const cards=won.map(i=>'<div class="lootTile won rank'+(i%3+1)+'">'+icon(i)+'<span class="lootGrade">R'+(i%3+1)+'</span><strong>'+items[i]+'</strong><em>＋1</em><small>所持 '+p.bag[i]+'</small></div>')
-  if(rare)cards.push('<div class="lootTile won"><img src="pebble.webp" alt=""><strong>金の小石</strong><em>＋1</em><small>所持 '+p.pebbles.toLocaleString('ja-JP')+'</small></div>')
-  if(seal)cards.push('<div class="lootTile won">'+paper(b)+'<strong>'+seals[b]+'</strong><em>＋1</em><small>所持 '+p.seals[b]+'</small></div>')
-  box.innerHTML='<div class="payout"><div class="prize"><img src="mon.webp" alt=""><div>討伐報酬<strong>+'+amount(coins)+'</strong></div><div>所持金<strong>'+amount(p.coins)+'</strong></div></div>'+
-    '<div class="breakdown">基礎 '+amount(base)+'　＋　残HPボーナス '+amount(bonus)+'</div></div>'+
-    '<div class="dropsHead">'+bosses[b]+'　討伐 '+quantity(p.wins[b][mode],'回')+'　／　'+(cards.length?'ドロップ '+cards.length+'点':'ドロップなし')+'</div>'+
-    (cards.length?'<div class="wonItems">'+cards.join('')+'</div>':'')
+  drawLoot(loot,p)
  }
  // Only the smith can consume materials. This path accepts owned gear or an empty slot.
  function equip(h,slot,id,expected){
@@ -437,5 +454,5 @@ const Forge=(()=>{
    open();url.searchParams.delete('forge');url.searchParams.delete('hero');history.replaceState(null,'',url)
   }else draw()
  }
- return {baseCT,bosses,hasLegacyAccess,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,summonable,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
+ return {rollLoot,drawLoot,claimLoot,baseCT,bosses,hasLegacyAccess,unlockHint,quantity,held,openSmith:slot=>openSmith(slot),equip,slots,slotButtons,equipment,effects,normalize,characters,summonable,recruit,summonOdds,itemPrizes,stoneRate,items,save,gear,amount,chance,rewardBase,home,stats,overall,defeat,result,advance,read,seals,sealRate,paper,spendSeal}
 })()

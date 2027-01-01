@@ -49,7 +49,7 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 .roster span{font-size:clamp(11px,2.8vw,14px);letter-spacing:.04em}
 .roster button[aria-pressed=true] span{color:var(--accent)}
 @media(max-width:390px){.roster{gap:7px}.roster button{padding-left:0;gap:4px}}
-@media(max-width:540px){header{flex-wrap:wrap;gap:8px}header h1{font-size:clamp(17px,5vw,24px);gap:5px;letter-spacing:.05em}header h1 svg{width:28px}header a{font-size:11px;margin-left:auto}}</style><link rel="stylesheet" href="forge.css"><link rel="stylesheet" href="training.css"><link rel="stylesheet" href="roster.css"><link rel="stylesheet" href="summon.css"><link rel="stylesheet" href="transfer.css"><link rel="stylesheet" href="home-menu.css"><link rel="stylesheet" href="hero-panel.css"><link rel="stylesheet" href="lobby.css"><link rel="stylesheet" href="dialogs.css"></head><body><main>
+@media(max-width:540px){header{flex-wrap:wrap;gap:8px}header h1{font-size:clamp(17px,5vw,24px);gap:5px;letter-spacing:.05em}header h1 svg{width:28px}header a{font-size:11px;margin-left:auto}}</style><link rel="stylesheet" href="forge.css"><link rel="stylesheet" href="training.css"><link rel="stylesheet" href="roster.css"><link rel="stylesheet" href="summon.css"><link rel="stylesheet" href="transfer.css"><link rel="stylesheet" href="home-menu.css"><link rel="stylesheet" href="hero-panel.css"><link rel="stylesheet" href="lobby.css"><link rel="stylesheet" href="coop.css"><link rel="stylesheet" href="dialogs.css"></head><body><main>
 <header><h1><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="22"/><path d="M6 18Q17 17 25 26Q34 14 44 17L31 30L33 36L25 32L17 36L19 30ZM17 13L25 21L33 13"/></svg>もののけ討伐隊</h1><section class="purse"><div class="wallet"><img src="mon.webp" alt="">所持金 <output id="balance">—</output></div><div class="wallet"><img src="pebble.webp" alt="">金の小石 <output id="stones">—</output></div></section><button type="button" id="homeMenuOpen" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="homeMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></header>
 
 <div class="party"><section><h2>キャラ選択</h2><small id="choice" aria-live="polite"></small></section>
@@ -142,7 +142,7 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <button type="button" class="dialogButton primary" id="materialHunt" hidden>討伐先を開く</button>
 </dialog>
 
-<section class="hunts"><h2>討伐するボスを選択</h2></section>
+<section class="hunts"><h2>討伐するボスを選択</h2><button id="coop-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2ZM16 5a3 3 0 0 1 0 6m2 3q4 1 4 6h-3"/></svg>協力討伐</button></section>
 <div class="grid">
 <button type="button" class="card" aria-haspopup="dialog"><img src="oni.jpg" alt=""><small>月影の森</small><h3>大鬼・朱嶽</h3><span class="launch">難易度選択</span></button>
 <button type="button" class="card" aria-haspopup="dialog"><img src="dragon.jpg" alt=""><small>紅蓮の火口</small><h3>炎龍・焔牙</h3><span class="launch">難易度選択</span></button>
@@ -182,6 +182,7 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 </dialog>
 <dialog id="homeMenu" class="gameDialog" aria-labelledby="homeMenuTitle">
 <div class="dialogHeader"><h2 class="dialogTitle" id="homeMenuTitle">メニュー</h2><button class="dialogClose" type="button" id="homeMenuClose" aria-label="メニューを閉じる"></button></div>
+<button type="button" class="menuItem dialogButton secondary" id="coop-nameOpen" aria-haspopup="dialog"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg></span><span class="menuText">プレイヤー名<small id="coop-currentName"></small></span><span class="menuNext" aria-hidden="true">›</span></button>
 <button type="button" id="recordsOpen" class="menuItem dialogButton secondary"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6M7 21h10"/></svg></span><span class="menuText">戦績<small>累計記録・自己ベスト</small></span><span class="menuNext" aria-hidden="true">›</span></button>
 <button type="button" id="passOpen" class="menuItem dialogButton secondary"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16m-5-5 5 5-5 5M20 16H4m5-5-5 5 5 5"/></svg></span><span class="menuText">データ引き継ぎ<small>引き継ぎコードの発行・入力</small></span><span class="menuNext" aria-hidden="true">›</span></button>
 <a class="menuItem dialogButton secondary" href="https://x.com/yusei_on?s=11&amp;t=7dXPRUV2XIEvadIltDFueQ" target="_blank" rel="noopener noreferrer"><span class="menuGlyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h5l11 16h-5L4 4M20 4 4 20"/></svg></span><span class="menuText">作者のX（Twitter）<small>@yusei_on</small></span><span class="menuNext" aria-hidden="true">↗</span></a>
@@ -208,6 +209,14 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <dialog id="updateHistory" class="gameDialog" aria-labelledby="updatesTitle">
 <div class="dialogHeader"><h2 class="dialogTitle" id="updatesTitle">アップデート履歴</h2><button class="dialogClose" type="button" id="updatesClose" aria-label="更新履歴を閉じる"></button></div>
 <ol class="releases dialogScroll" id="releaseList" tabindex="0" aria-label="バージョンごとの変更点">
+<li><h3 class="releaseName major">Ver.1.10.0 <small>協力討伐が登場</small></h3><ul>
+<li class="major">6桁の部屋番号で仲間と合流。2〜4人で全ボス・全難易度に挑戦できます。</li>
+<li>ゲスト全員が出撃OKを押したら、ホストが討伐を開始。勝利後は同じ仲間で連戦できます。</li>
+<li>ホーム右上のメニューでプレイヤー名を設定できます。戦闘中は味方の頭上に名前とHPを表示します。</li>
+<li>彼岸・金剛・霞・翠の攻撃エフェクトを調整しました。</li>
+<li>ヴァルターの「老練の剣技」は極・ジャストパリィ成功時のみ発動します。</li>
+<li>霞の基礎攻撃力を従来の95%、各攻撃の倍率を従来の90%に調整しました。</li>
+</ul></li>
 <li><h3 class="releaseName">Ver.1.9.20 <small>公開サイトの移転</small></h3><ul>
 <li>公開先をGitHub Pagesに統一しました。以前のサイトをプレイ時と同じブラウザで開くと、セーブデータを引き継げます。</li>
 <li>勝利画面からXに投稿する際のリンクと、シェア画像の参照先を新サイトに変更しました。</li>
@@ -309,4 +318,31 @@ nav{gap:10px}nav div{flex:1;display:grid;place-items:center;gap:10px;background:
 <li><h3 class="releaseName major">Ver.0.9.0 <small>ホーム・ガチャ</small></h3><ul><li class="major">キャラ選択・育成画面を見直し、ガチャを追加。</li><li>装備作成とボス・難易度選択のUIを改善。</li></ul></li>
 </ol>
 </dialog>
-<script src="transfer.js"></script><script src="home-menu.js"></script></body></html>
+<dialog class="gameDialog" id="coop-namePanel" aria-labelledby="coop-nameTitle">
+<div class="dialogHeader"><h2 class="dialogTitle" id="coop-nameTitle">プレイヤー名</h2><button type="button" class="dialogClose" id="coop-nameClose" aria-label="閉じる"></button></div>
+<form id="coop-nameForm"><label for="coop-name">協力討伐で仲間に表示する名前</label>
+<input id="coop-name" placeholder="名前を入力" maxlength="24" autocomplete="off">
+<p id="coop-nameHelp">12文字まで。このブラウザに保存します。空欄で「隊士」に戻ります。</p>
+<button class="dialogButton primary">保存する</button></form>
+</dialog>
+<dialog class="gameDialog" id="coop-dialog" aria-labelledby="coop-title">
+<div class="dialogHeader"><h2 class="dialogTitle" id="coop-title">協力討伐</h2><button type="button" class="dialogClose" id="coop-close" aria-label="閉じる"></button></div>
+<div id="coop-menu">
+<p id="coop-desc">2〜4人で出撃。作成者がホームで討伐先と難易度を選びます。</p>
+<div id="coop-rooms">
+<button id="coop-createRoom" class="dialogButton primary">部屋を作る</button>
+<form id="coop-roomForm"><input id="coop-number" aria-label="6桁の部屋番号" placeholder="6桁の部屋番号" maxlength="6" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}"><button class="dialogButton secondary">参加する</button></form>
+<p>全員が同じ番号で参加できます。部屋番号は参加相手だけに伝えてください。</p></div>
+</div>
+<p id="coop-error" role="alert"></p><button id="coop-again" class="dialogButton secondary" hidden>ホームに戻る</button>
+</dialog>
+<aside id="coop-bar" aria-label="協力討伐の部屋" hidden>
+<div class="coopInner">
+<div class="coopTop"><strong id="coop-count"></strong><span id="coop-code"></span><button id="coop-exit">退出</button></div>
+<div class="coopTarget"><img id="coop-picture" alt=""><div><b id="coop-boss"></b><small id="coop-mode"></small></div><button id="coop-choose">変更</button></div>
+<div id="coop-crew" aria-live="polite"></div>
+<div class="coopButtons"><button id="coop-ready" aria-pressed="false">出撃OK</button><button id="coop-start">討伐開始</button></div>
+<div id="coop-status" role="status"></div>
+</div></aside>
+<iframe id="coop-arena" title="協力討伐" hidden allow="autoplay"></iframe>
+<script src="transfer.js"></script><script src="home-menu.js"></script><script src="coop-fight.js"></script><script src="coop.js"></script></body></html>
